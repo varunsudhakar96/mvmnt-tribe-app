@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { upcomingRuns, pastEvents, runDetail, checkInRun, shareRun, signUp, cancelSignup, claimPayment, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
+import { upcomingRuns, pastEvents, runDetail, checkInRun, shareRun, signUp, cancelSignup, claimPayment, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, fmtTime, parseTime, pace, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
 import { go, href } from './router.js';
 import Badge from './Badge.jsx';
 import { Ticket } from './Ticket.jsx';
@@ -754,6 +754,7 @@ export function ScanPage({ id, profile }) {
 export function CheckInPage({ id, code, onLogged }) {
   const [run, setRun] = useState(undefined);
   const [km, setKm] = useState('');
+  const [time, setTime] = useState(''); // optional finish time, mm:ss
   const [terms, setTerms] = useState(null);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
@@ -764,7 +765,7 @@ export function CheckInPage({ id, code, onLogged }) {
     runDetail(id)
       .then((r) => {
         setRun(r);
-        if (r) setKm(kmText(r.my_checkin_km ?? r.run_km ?? 5));
+        if (r) { setKm(kmText(r.my_checkin_km ?? r.run_km ?? 5)); if (r.my_checkin_time) setTime(fmtTime(r.my_checkin_time)); }
         if (r && r.waiver_required && !r.waiver_ok) waiver().then(setTerms).catch(() => setTerms({ text: '', version: '' }));
         if (r && !venueScan(r)) setError(messageFor('ticket_only'));
         else if (r && isProgram(r) && !r.ended && !(holding(r) || r.my_classes > 0)) setError(messageFor('program_not_joined'));
@@ -779,8 +780,10 @@ export function CheckInPage({ id, code, onLogged }) {
     const n = isRun(run) ? Number(km) : null;
     if (isRun(run) && !(n >= 0.5 && n <= 60)) { setError(messageFor('bad_distance')); return; }
     if (needTerms && !agreed) { setError(messageFor('waiver_required')); return; }
+    const secs = isRun(run) && run.pb_run ? parseTime(time) : null;
+    if (Number.isNaN(secs) || (secs && (secs < 60 || secs < n * 120))) { setError(messageFor('bad_time')); return; }
     setBusy(true); setError('');
-    try { setResult(await checkInRun(id, code, n, agreed)); onLogged?.(); }
+    try { setResult(await checkInRun(id, code, n, agreed, secs)); onLogged?.(); }
     catch (e) { setError(messageFor(e.code)); }
     finally { setBusy(false); }
   }
@@ -812,6 +815,14 @@ export function CheckInPage({ id, code, onLogged }) {
               </div>
               <span className="hint center">km · today's route is {kmText(run.run_km)} km</span>
             </div>
+          )}
+          {!blocked && isRun(run) && run.pb_run && (
+            <label className="field time-field pb-field">
+              <span className="label">Your time today <span className="muted">(personal best run)</span></span>
+              <input className="input" inputMode="numeric" placeholder="28:30" value={time} aria-label="Finish time, minutes and seconds"
+                     onChange={(e) => setTime(e.target.value.replace(/[^0-9:]/g, '').slice(0, 8))} />
+              <span className="hint">Minutes:seconds from your watch. {parseTime(time) > 0 && Number(km) > 0 ? `That's ${pace(parseTime(time), km)}.` : 'Beat your 5K PB and your profile updates.'}</span>
+            </label>
           )}
           {!blocked && needTerms && <Terms terms={terms} agreed={agreed} onChange={setAgreed} />}
           {error && <p className="error" role="alert">{error}</p>}
@@ -880,6 +891,9 @@ function RunLogged({ r, onDone }) {
         <div className="tick" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-18" /></svg></div>
         <h1 className="display">{r.first_time ? 'Run logged.' : 'Distance updated.'}</h1>
         <p className="logged-km">{r.first_time ? '+' : ''}{kmText(r.km)}<span>km</span></p>
+        {r.time_sec > 0 && <p className="logged-time">{fmtTime(r.time_sec)} <span>· {pace(r.time_sec, r.km)}</span></p>}
+        {r.new_best_5k && <p className="pb-flash" role="status">New 5K PB!</p>}
+        {r.time_sec > 0 && !r.new_best_5k && r.pb_5k?.sec && <p className="muted small center">Your 5K PB stays {fmtTime(r.pb_5k.sec)}.</p>}
         <dl className="confirm-facts">
           <div><dt>Your total</dt><dd>{kmText(r.total_km)} km</dd></div>
           <div><dt>Runs</dt><dd>{r.total_runs}</dd></div>

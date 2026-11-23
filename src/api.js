@@ -70,6 +70,8 @@ const MESSAGES = {
   program_not_joined: "Check-in is only for people who signed up for this program.",
   not_class_day: "There's no class today, so there's nothing to check in to.",
   bad_class_date: "That date isn't one of this program's class days.",
+  bad_time: 'That time doesn\'t look right. Use minutes:seconds, like 28:30.',
+  bad_date: 'That date is in the future.',
   waiver_required: 'Please read the participation terms and tick to agree before continuing.',
   waiver_changed: 'The participation terms were just updated. Please read the new version and agree again.',
   waiver_too_short: 'The terms need a bit more than that.',
@@ -274,7 +276,17 @@ export const adminWaiver = () => rpc('admin_waiver');
 export const adminSetWaiver = (text) => rpc('admin_set_waiver', { p_text: text });
 export const cancelSignup = (id) => rpc('cancel_signup', { p_id: id });
 export const claimPayment = (id) => rpc('claim_payment', { p_id: id });
-export const checkInRun = (id, code, km, agree = false) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree });
+export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree, p_time_sec: timeSec ?? null });
+// Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.
+export const setPb5k = (sec, on = null) => rpc('set_pb_5k', { p_time_sec: sec, p_on: on });
+// "27:45" / "1:02:10" <-> seconds. parseTime returns null for blank and NaN for junk.
+export const fmtTime = (sec) => { const s = Math.round(Number(sec) || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+export const parseTime = (t) => { const v = String(t || '').trim(); if (!v) return null; const p = v.split(':').map((x) => x.trim());
+  if (p.length < 2 || p.length > 3 || p.some((x) => !/^\d{1,2}$/.test(x))) return NaN;
+  const n = p.map(Number); if (n.slice(1).some((x) => x > 59)) return NaN;
+  return p.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1]; };
+export const pace = (sec, kmv) => { const k = Number(kmv); if (!sec || !k) return ''; const p = sec / k; return `${Math.floor(p / 60)}:${String(Math.round(p % 60)).padStart(2, '0')} /km`; };
 
 // Google Forms pre-fill: in the form's "Get pre-filled link", type 9999999999 in the phone
 // question and NAME in the name question. We swap in the runner's own details.
@@ -315,7 +327,7 @@ export const adminSetPayment = (id, memberId, status) => rpc('admin_set_payment'
 export const adminSaveRun = (run) => rpc('admin_save_run', { p: run });
 export const adminDeleteRun = (id) => rpc('admin_delete_run', { p_id: id });
 export const adminNewQr = (id) => rpc('admin_new_qr', { p_id: id });
-export const adminAddAttendee = (id, phone, km, name, date) => rpc('admin_add_attendee', { p_id: id, p_phone: phone, p_km: km, p_name: name || null, p_date: date || null });
+export const adminAddAttendee = (id, phone, km, name, date, timeSec = null) => rpc('admin_add_attendee', { p_id: id, p_phone: phone, p_km: km, p_name: name || null, p_date: date || null, p_time_sec: timeSec ?? null });
 export const adminRemoveAttendee = (id, memberId, date) => rpc('admin_remove_attendee', { p_id: id, p_member: memberId, p_date: date || null });
 export const adminScanTicket = (code, eventId, km) => rpc('admin_scan_ticket', { p_code: code, p_event: eventId || null, p_km: km ?? null });
 export const adminEndEvent = (id, end = true) => rpc('admin_end_event', { p_id: id, p_end: end });

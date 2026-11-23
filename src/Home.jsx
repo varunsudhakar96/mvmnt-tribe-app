@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime } from './api.js';
+import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, parseTime, pace, setPb5k } from './api.js';
 import { useRoute, href } from './router.js';
 import Wordmark from './Wordmark.jsx';
 import Badge from './Badge.jsx';
@@ -113,7 +113,7 @@ export default function Home() {
       )}
 
       {profile && <ProfileHead p={profile} onChange={load} />}
-      {profile && <Dashboard p={profile} />}
+      {profile && <Dashboard p={profile} reload={load} />}
     </main>
   );
 }
@@ -148,7 +148,11 @@ function NotAllowed() {
   );
 }
 
-function Dashboard({ p }) {
+const TAB_KEY = 'mt.profile.tab';
+function Dashboard({ p, reload }) {
+  const [tab, setTab] = useState(() => { try { return ['runs', 'events', 'programs'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'runs'; } catch { return 'runs'; } });
+  const pick = (k) => { setTab(k); try { localStorage.setItem(TAB_KEY, k); } catch { /* fine */ } };
+  const [pbEdit, setPbEdit] = useState(false);
   const total = Number(p.total_km ?? 0);
   const prev = [...TIERS].reverse().find((t) => total >= t.km)?.km ?? 0;
   const next = p.next_badge_km ?? null;
@@ -188,51 +192,99 @@ function Dashboard({ p }) {
         </section>
       )}
 
-      <section aria-labelledby="hello">
+      <section aria-labelledby="hello" className="hello">
         <p className="eyebrow" id="hello">Hi, {firstName}</p>
-        <p className="hero-km">
-          {km(total)}<span>km</span>
-        </p>
-        <dl className="stats">
-          <div><dt>Runs</dt><dd>{p.total_runs ?? 0}</dd></div>
-          <div><dt>Rank</dt><dd>{p.rank ? <a className="rank-link" href={href('leaderboard')}>#{p.rank}<small> of {p.runners}</small></a> : '—'}</dd></div>
-          <div><dt>Last run</dt><dd>{shortDate(p.last_run)}</dd></div>
-        </dl>
       </section>
 
-      <section className="badge-card" aria-label="Your badge">
-        <Badge tier={p.badge} />
-        <div className="badge-copy">
-          <p className="badge-name">{p.badge ? title(p.badge) : 'No badge yet'}</p>
-          {next ? (
-            <>
-              <p className="muted">
-                <strong>{km(next - total)} km</strong> to {title(p.next_badge)}
-              </p>
-              <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                   aria-valuenow={Math.round(progress)} aria-label={`Progress to ${title(p.next_badge)}`}>
-                <span style={{ width: `${progress}%` }} />
-              </div>
-            </>
-          ) : (
-            <p className="muted">Every milestone earned.</p>
-          )}
+      <nav className="ptabs" role="tablist" aria-label="Your activity">
+        {[['runs', 'Runs', p.total_runs ?? 0], ['events', 'Events', p.events_count ?? 0], ['programs', 'Programs', p.programs_count ?? 0]].map(([k, label, n]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>
+            {label}{n > 0 && <span className="ptab-n">{n}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'runs' && (
+        <div className="tabpanel" role="tabpanel">
+          <section aria-label="Your running">
+            <p className="hero-km">
+              {km(total)}<span>km</span>
+            </p>
+            <dl className="stats">
+              <div><dt>Runs</dt><dd>{p.total_runs ?? 0}</dd></div>
+              <div><dt>Rank</dt><dd>{p.rank ? <a className="rank-link" href={href('leaderboard')}>#{p.rank}<small> of {p.runners}</small></a> : '—'}</dd></div>
+              <div><dt>5K PB</dt><dd>{p.pb_5k?.sec ? <span className="tabular">{fmtTime(p.pb_5k.sec)}</span> : <button type="button" className="link inline" onClick={() => setPbEdit(true)}>Add</button>}</dd></div>
+            </dl>
+          </section>
+
+          <section className="badge-card" aria-label="Your badge">
+            <Badge tier={p.badge} />
+            <div className="badge-copy">
+              <p className="badge-name">{p.badge ? title(p.badge) : 'No badge yet'}</p>
+              {next ? (
+                <>
+                  <p className="muted">
+                    <strong>{km(next - total)} km</strong> to {title(p.next_badge)}
+                  </p>
+                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+                       aria-valuenow={Math.round(progress)} aria-label={`Progress to ${title(p.next_badge)}`}>
+                    <span style={{ width: `${progress}%` }} />
+                  </div>
+                </>
+              ) : (
+                <p className="muted">Every milestone earned.</p>
+              )}
+            </div>
+          </section>
+
+          <FiveK p={p} onChange={reload} editing={pbEdit} setEditing={setPbEdit} />
+
+          <section aria-labelledby="recent">
+            <h2 className="section-title" id="recent">Recent runs</h2>
+            {p.recent?.length ? (
+              <ol className="runs">
+                {p.recent.map((r, i) => (
+                  <li key={`${r.date}-${i}`}>
+                    <span>{shortDate(r.date)}</span>
+                    <span className="run-time muted">{r.time_sec ? `${fmtTime(r.time_sec)} · ${pace(r.time_sec, r.km)}` : ''}</span>
+                    <span className="run-km">{km(r.km)} km</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">No runs logged yet. Your next Saturday run will show up here.</p>
+            )}
+            {p.last_run && <p className="muted small">Last run {shortDate(p.last_run)}.</p>}
+          </section>
         </div>
-      </section>
+      )}
 
-      {p.badges?.length > 0 && (
-        <section aria-labelledby="earned">
-          <h2 className="section-title" id="earned">Program badges · {p.badges.length}</h2>
-          <ul className="badge-grid">
-            {p.badges.map((b, i) => (
-              <li key={`${b.name}-${i}`}>
-                <BadgeImg badge={b} size={84} />
-                <span className="badge-grid-name">{b.name}</span>
-                <span className="muted small">{shortDate(b.on)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {tab === 'events' && (
+        <div className="tabpanel" role="tabpanel">
+          <AttendedList items={(p.attended || []).filter((a) => a.kind !== 'program')} kind="event"
+                        empty="No events yet. Check in at a workshop or meetup and it shows up here." />
+        </div>
+      )}
+
+      {tab === 'programs' && (
+        <div className="tabpanel" role="tabpanel">
+          {p.badges?.length > 0 && (
+            <section aria-labelledby="earned">
+              <h2 className="section-title" id="earned">Program badges · {p.badges.length}</h2>
+              <ul className="badge-grid">
+                {p.badges.map((b, i) => (
+                  <li key={`${b.name}-${i}`}>
+                    <BadgeImg badge={b} size={84} />
+                    <span className="badge-grid-name">{b.name}</span>
+                    <span className="muted small">{shortDate(b.on)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <AttendedList items={(p.attended || []).filter((a) => a.kind === 'program')} kind="program"
+                        empty="No programs yet. Join one and your classes show up here." />
+        </div>
       )}
 
       {p.discounts?.length > 0 && (
@@ -247,48 +299,93 @@ function Dashboard({ p }) {
         </section>
       )}
 
-      <section aria-labelledby="recent">
-        <h2 className="section-title" id="recent">Recent runs</h2>
-        {p.recent?.length ? (
-          <ol className="runs">
-            {p.recent.map((r, i) => (
-              <li key={`${r.date}-${i}`}>
-                <span>{shortDate(r.date)}</span>
-                <span className="run-km">{km(r.km)} km</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="muted">No runs logged yet. Your next Saturday run will show up here.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="attended">
-        <h2 className="section-title" id="attended">Events & programs{p.attended?.length ? ` · ${p.attended.length}` : ''}</h2>
-        {p.attended?.length ? (
-          <ol className="att-log">
-            {p.attended.map((a) => (
-              <li key={a.id}>
-                <a href={href(`run/${a.id}`)}>
-                  <span className="att-log-copy">
-                    <span className="run-name">{a.name}</span>
-                    <span className="muted small">
-                      {a.kind === 'program' ? 'Program' : 'Event'} · {a.count > 1 && a.first !== a.last ? `${shortDate(a.first)} – ${shortDate(a.last)}` : shortDate(a.last)}
-                    </span>
-                  </span>
-                  <strong className="att-log-n">
-                    {a.kind === 'program' && a.classes ? `${Math.min(a.count, a.classes)}/${a.classes}` : '✓'}
-                  </strong>
-                </a>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="muted">No events yet. Check in at a workshop or program and it shows up here.</p>
-        )}
-      </section>
-
       <p className="footnote">Runs logged with the QR count straight away.</p>
     </div>
+  );
+}
+
+
+// ---------- Attended events / programs ----------
+function AttendedList({ items, kind, empty }) {
+  return (
+    <section aria-labelledby={`att-${kind}`}>
+      <h2 className="section-title" id={`att-${kind}`}>{kind === 'program' ? 'Programs' : 'Events'} attended{items.length ? ` · ${items.length}` : ''}</h2>
+      {items.length ? (
+        <ol className="att-log">
+          {items.map((a) => (
+            <li key={a.id}>
+              <a href={href(`run/${a.id}`)}>
+                <span className="att-log-copy">
+                  <span className="run-name">{a.name}</span>
+                  <span className="muted small">
+                    {a.count > 1 && a.first !== a.last ? `${shortDate(a.first)} – ${shortDate(a.last)}` : shortDate(a.last)}
+                    {kind === 'program' && a.classes ? ` · ${Math.min(a.count, a.classes)} of ${a.classes} classes` : ''}
+                  </span>
+                </span>
+                <strong className="att-log-n">{kind === 'program' && a.classes ? `${Math.min(a.count, a.classes)}/${a.classes}` : '✓'}</strong>
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="muted">{empty}</p>}
+    </section>
+  );
+}
+
+// ---------- 5K PB ----------
+function FiveK({ p, onChange, editing, setEditing }) {
+  const edit = editing; const setEdit = setEditing;
+  const [t, setT] = useState(p.pb_5k_self ? fmtTime(p.pb_5k_self.sec) : '');
+  const [on, setOn] = useState(p.pb_5k_self?.on || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pb = p.pb_5k;
+  async function save(e) {
+    e.preventDefault();
+    const sec = parseTime(t);
+    if (Number.isNaN(sec) || (sec !== null && (sec < 600 || sec > 7200))) { setError(messageFor('bad_time')); return; }
+    setBusy(true); setError('');
+    try { await setPb5k(sec, on || null); setEdit(false); onChange?.(); }
+    catch (err) { setError(messageFor(err.code)); } finally { setBusy(false); }
+  }
+  return (
+    <section className="fivek" aria-labelledby="fivek-h">
+      <h2 className="section-title" id="fivek-h">5K personal best</h2>
+      <div className="fivek-card">
+        <div className="fivek-main">
+          {pb?.sec ? (
+            <>
+              <p className="fivek-time">{fmtTime(pb.sec)}</p>
+              <p className="muted small">
+                {pace(pb.sec, 5)}{pb.on ? ` · ${runDate(pb.on, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                {pb.source === 'run' ? ` · logged at ${pb.event || 'a Mvmnt Tribe run'}` : ' · entered by you'}
+              </p>
+            </>
+          ) : (
+            <p className="muted">No 5K time yet. Add one below, or log your time at the next personal-best run.</p>
+          )}
+        </div>
+        <div className="fivek-side">
+          {!edit && (
+            <button type="button" className="link inline" onClick={() => setEdit(true)}>
+              {p.pb_5k_self ? `Update my own time (${fmtTime(p.pb_5k_self.sec)})` : 'Add a time from a race or your own run'}
+            </button>
+          )}
+          {edit && (
+            <form className="fivek-form" onSubmit={save} noValidate>
+              <input className="input" inputMode="numeric" placeholder="26:40" value={t} aria-label="Your 5K time" onChange={(e) => setT(e.target.value.replace(/[^0-9:]/g, '').slice(0, 8))} autoFocus />
+              <input className="input" type="date" value={on} aria-label="When" onChange={(e) => setOn(e.target.value)} />
+              <div className="row-actions">
+                <button className="btn small-btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+                {p.pb_5k_self && <button type="button" className="link small" onClick={() => { setT(''); setOn(''); setPb5k(null).then(() => { setEdit(false); onChange?.(); }); }}>Remove</button>}
+                <button type="button" className="link small" onClick={() => setEdit(false)}>Cancel</button>
+              </div>
+              <p className="hint">Times logged at a personal-best run count automatically; this is for a time you ran elsewhere. The faster of the two is your PB.</p>
+              {error && <p className="error" role="alert">{error}</p>}
+            </form>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

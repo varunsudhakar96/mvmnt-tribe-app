@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import {
   adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, uploadPoster, normalisePhone,
   adminEndEvent, adminClearTests, adminResetLogin, adminWaiver, adminSetWaiver, adminTierDiscounts, adminSetTierDiscount, adminListBadges, adminSaveBadge, uploadBadgeImage, adminBadgeDetail, adminFindMembers, adminGiveBadge, adminTakeBadge, signedFileUrls, adminScanTicket, readScan,
-  checkinLink, messageFor, runDate, runTime,
+  checkinLink, messageFor, runDate, runTime, fmtTime, parseTime, pace,
 } from './api.js';
 import { go, href } from './router.js';
 import { answerText, ShareButton, BadgeImg } from './Runs.jsx';
@@ -457,6 +457,7 @@ function AdminGroup({ title, runs, empty }) {
                 {r.ended && <span className="flag flag-ended">Ended</span>}
                 {r.published === false && <span className="flag flag-draft">Draft</span>}
                 {r.kind === 'program' && r.started && !r.ended && <span className="flag flag-live">In progress</span>}
+                {r.pb_run && <span className="flag flag-pb">PB run</span>}
                 <span className="kind-tag">{KIND_LABEL[r.kind] || 'Run'}</span>
                 {r.signup_count > 0 && <span className="count">{r.signup_count} signed up</span>}
                 {r.pending_count > 0 && <span className="flag flag-pending">{r.pending_count} pending</span>}
@@ -472,7 +473,7 @@ function AdminGroup({ title, runs, empty }) {
 
 // ---------- Add / edit ----------
 const EMPTY = { kind: 'run', name: '', date: '', time: '06:00', venue: '', map_url: '', description: '', run_km: '5', poster_url: '',
-  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true };
+  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false };
 const CHECKIN = [['venue_qr', 'They scan the venue QR'], ['ticket', 'You scan their ticket'], ['both', 'Either']];
 const KIND_LABEL = { run: 'Run', event: 'Event', program: 'Program' };
 const KIND_HINT = {
@@ -512,7 +513,7 @@ export function AdminRunEdit({ id }) {
         setSaved(r);
         setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])),
                   price: r.price ? String(r.price) : '', kind: r.kind || 'run',
-                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false });
+                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run });
       })
       .catch((e) => setError(messageFor(e.code)));
   }, [id, isNew]);
@@ -693,6 +694,15 @@ export function AdminRunEdit({ id }) {
             <input className="input" inputMode="decimal" value={form.run_km ?? ''} placeholder="5"
                    onChange={(e) => setForm((f) => ({ ...f, run_km: e.target.value.replace(/[^0-9.]/g, '').slice(0, 5) }))} />
           </Field>
+        )}
+        {form.kind === 'run' && (
+          <label className="toggle-row">
+            <input type="checkbox" checked={!!form.pb_run} onChange={(e) => setForm((f) => ({ ...f, pb_run: e.target.checked }))} />
+            <span>
+              <strong>Personal best run</strong>
+              <small>Runners can enter their finish time when they scan in. A 5 km time that beats their record becomes their 5K PB on their profile. Other runs don't ask for a time.</small>
+            </span>
+          </label>
         )}
 
         <section className="builder" aria-labelledby="pay-h">
@@ -1049,6 +1059,7 @@ function AddAttendee({ run, onChange, withDate = false }) {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [km, setKm] = useState('');
+  const [timeTxt, setTimeTxt] = useState('');
   const [date, setDate] = useState(today());
   const [needName, setNeedName] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1060,7 +1071,9 @@ function AddAttendee({ run, onChange, withDate = false }) {
     if (!p) { setError(messageFor('invalid_phone')); return; }
     setBusy(true); setError('');
     try {
-      onChange(await adminAddAttendee(run.id, p, km ? Number(km) : null, name, withDate ? date : null));
+      const secs = parseTime(timeTxt);
+      if (Number.isNaN(secs)) { setError(messageFor('bad_time')); setBusy(false); return; }
+      onChange(await adminAddAttendee(run.id, p, km ? Number(km) : null, name, withDate ? date : null, secs));
       setPhone(''); setName(''); setKm(''); setNeedName(false); setOpen(false);
     } catch (err) {
       if (err.code === 'name_needed') setNeedName(true);
@@ -1084,6 +1097,12 @@ function AddAttendee({ run, onChange, withDate = false }) {
         <label className="field">
           <span className="label">Class date</span>
           <input className="input" type="date" value={date} min={run.date} max={today()} onChange={(e) => setDate(e.target.value)} />
+        </label>
+      )}
+      {run.kind === 'run' && (
+        <label className="field">
+          <span className="label">Their time <span className="muted">(optional, mm:ss)</span></span>
+          <input className="input" inputMode="numeric" value={timeTxt} onChange={(e) => setTimeTxt(e.target.value.replace(/[^0-9:]/g, '').slice(0, 8))} placeholder="28:30" />
         </label>
       )}
       {run.kind === 'run' && (
@@ -1160,6 +1179,7 @@ function DayAttendance({ run, onChange }) {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [km, setKm] = useState('');
+  const [timeTxt, setTimeTxt] = useState('');
   const [needName, setNeedName] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -1169,10 +1189,12 @@ function DayAttendance({ run, onChange }) {
     e.preventDefault();
     const p = normalisePhone(phone);
     if (!p) { setError(messageFor('invalid_phone')); return; }
+    const secs = run.kind === 'run' ? parseTime(timeTxt) : null;
+    if (Number.isNaN(secs)) { setError(messageFor('bad_time')); return; }
     setBusy('add'); setError('');
     try {
-      onChange(await adminAddAttendee(run.id, p, km ? Number(km) : null, name));
-      setPhone(''); setName(''); setKm(''); setNeedName(false); setAdding(false);
+      onChange(await adminAddAttendee(run.id, p, km ? Number(km) : null, name, null, secs));
+      setPhone(''); setName(''); setKm(''); setTimeTxt(''); setNeedName(false); setAdding(false);
     } catch (err) {
       if (err.code === 'name_needed') setNeedName(true);
       setError(messageFor(err.code));
@@ -1194,7 +1216,7 @@ function DayAttendance({ run, onChange }) {
               <div className="su-row">
                 <span>{p.name}{p.by === 'admin check-in' && <span className="muted"> · added by you</span>}</span>
                 <span className="att-right">
-                  {p.km != null && <strong className="tabular">{Number(p.km)} km</strong>}
+                  {p.km != null && <strong className="tabular">{Number(p.km)} km{p.time_sec ? <span className="muted"> · {fmtTime(p.time_sec)}</span> : ''}</strong>}
                   <button className="link inline" onClick={() => remove(p.member_id)} disabled={busy === p.member_id}
                           aria-label={`Remove ${p.name}`}>Remove</button>
                 </span>
@@ -1223,6 +1245,13 @@ function DayAttendance({ run, onChange }) {
               <span className="label">Distance (km)</span>
               <input className="input" inputMode="decimal" value={km} placeholder={String(run.run_km ?? 5)}
                      onChange={(e) => setKm(e.target.value.replace(/[^0-9.]/g, '').slice(0, 5))} />
+            </label>
+          )}
+          {run.kind === 'run' && (
+            <label className="field">
+              <span className="label">Their time <span className="muted">(optional, mm:ss)</span></span>
+              <input className="input" inputMode="numeric" value={timeTxt} placeholder="28:30"
+                     onChange={(e) => setTimeTxt(e.target.value.replace(/[^0-9:]/g, '').slice(0, 8))} />
             </label>
           )}
           <button className="btn" type="submit" disabled={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Check them in'}</button>

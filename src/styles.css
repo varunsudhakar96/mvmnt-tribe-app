@@ -962,3 +962,29 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .agree-row input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--ink); }
 .terms-edit { font: inherit; font-size: 15px; line-height: 1.5; min-height: 240px; resize: vertical; }
 .pill-mini.warn-pill { background: var(--wait-bg); color: var(--wait); border: 1px solid var(--wait-line); }
+
+/* ---- Run times / 5K best ---- */
+.time-field .input { max-width: 160px; font-variant-numeric: tabular-nums; }
+.logged-time { font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: .02em; margin-top: -6px; }
+.logged-time span { font-family: inherit; font-weight: 600; font-size: 16px; color: var(--muted); letter-spacing: 0; }
+.pb-flash { align-self: center; display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--ok-bg); border: 1.5px solid var(--ok-line); color: var(--ok); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }
+.runs li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; }
+.run-time { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fivek-card { display: grid; gap: 14px; padding: 16px; border: 1.5px solid var(--line); border-radius: 16px; }
+.fivek-time { font-family: var(--display); font-weight: 900; font-size: 44px; line-height: 1; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.fivek-side { padding-top: 12px; border-top: 1px dashed var(--line); }
+.fivek-pb { font-family: var(--display); font-weight: 800; font-size: 24px; font-variant-numeric: tabular-nums; }
+.fivek-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.fivek-form .row-actions { grid-column: 1 / -1; }
+
+/* ---- Profile tabs ---- */
+.hello { margin-bottom: -6px; }
+.ptabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.ptabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 10px 4px; font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); cursor: pointer; display: inline-flex; justify-content: center; align-items: baseline; gap: 6px; }
+.ptabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.ptab-n { font-family: var(--body, inherit); font-size: 12px; font-weight: 700; letter-spacing: 0; padding: 1px 7px; border-radius: 999px; background: var(--field); color: var(--muted); }
+.ptabs button.on .ptab-n { background: var(--ink); color: #fff; }
+.tabpanel { display: flex; flex-direction: column; gap: 26px; }
+.stats dd .tabular { font-variant-numeric: tabular-nums; }
+.flag.flag-pb { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 0 7px; border-radius: 6px; }
+.pb-field { padding: 12px 14px; border: 1.5px solid var(--ok-line); background: var(--ok-bg); border-radius: 12px; }
