@@ -196,6 +196,8 @@ function Dashboard({ p, reload }) {
         <p className="eyebrow" id="hello">Hi, {firstName}</p>
       </section>
 
+      <HomeScreenNudge />
+
       <nav className="ptabs" role="tablist" aria-label="Your activity">
         {[['runs', 'Runs', p.total_runs ?? 0], ['events', 'Events', p.events_count ?? 0], ['programs', 'Programs', p.programs_count ?? 0]].map(([k, label, n]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>
@@ -387,5 +389,30 @@ function FiveK({ p, onChange, editing, setEditing }) {
         </div>
       </div>
     </section>
+  );
+}
+
+
+// ---------- "Add to Home Screen" nudge ----------
+// Opened from the home screen the app keeps its login indefinitely and feels like an app. Shown once; dismissable.
+const NUDGE_KEY = 'mt.homescreen.dismissed';
+function HomeScreenNudge() {
+  const [show, setShow] = useState(() => {
+    try {
+      if (localStorage.getItem(NUDGE_KEY)) return false;
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      return mobile && !standalone;
+    } catch { return false; }
+  });
+  if (!show) return null;
+  const ios = /iPhone|iPad/i.test(navigator.userAgent);
+  const dismiss = () => { setShow(false); try { localStorage.setItem(NUDGE_KEY, '1'); } catch { /* fine */ } };
+  return (
+    <aside className="nudge" aria-label="Add to Home Screen">
+      <p><strong>Tip: add Mvmnt Tribe to your Home Screen.</strong> It opens like an app and you stay logged in.</p>
+      <p className="muted small">{ios ? 'In Safari: tap the Share button, then "Add to Home Screen".' : 'In Chrome: tap the ⋮ menu, then "Add to Home screen" or "Install app".'}</p>
+      <button type="button" className="link small" onClick={dismiss}>Got it</button>
+    </aside>
   );
 }

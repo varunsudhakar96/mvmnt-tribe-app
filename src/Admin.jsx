@@ -473,12 +473,14 @@ function AdminGroup({ title, runs, empty }) {
 
 // ---------- Add / edit ----------
 const EMPTY = { kind: 'run', name: '', date: '', time: '06:00', venue: '', map_url: '', description: '', run_km: '5', poster_url: '',
-  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false };
+  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false, difficulty: '', trek_km: '' };
 const CHECKIN = [['venue_qr', 'They scan the venue QR'], ['ticket', 'You scan their ticket'], ['both', 'Either']];
-const KIND_LABEL = { run: 'Run', event: 'Event', program: 'Program' };
+const KIND_LABEL = { run: 'Run', event: 'Event', trek: 'Trek', program: 'Program' };
+const DIFFICULTY = [['easy', 'Easy'], ['moderate', 'Moderate'], ['hard', 'Hard'], ['extreme', 'Extreme']];
 const KIND_HINT = {
   run: "Check-ins log km toward runners' totals and badges.",
   event: 'One-day workshops, socials, anything else. Check-in records attendance; no km.',
+  trek: 'A day or weekend trek. Set a difficulty and distance so people know what they are signing up for. Attendance, no km on the board.',
   program: 'A course of classes, e.g. 4 weeks of Animal Flow. People check in at every class; finishing them all can earn a badge.',
 };
 const LAST_FIELDS = 'mvmnt.lastSignupFields';
@@ -513,7 +515,7 @@ export function AdminRunEdit({ id }) {
         setSaved(r);
         setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])),
                   price: r.price ? String(r.price) : '', kind: r.kind || 'run',
-                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run });
+                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run, difficulty: r.difficulty || '', trek_km: r.trek_km ?? '' });
       })
       .catch((e) => setError(messageFor(e.code)));
   }, [id, isNew]);
@@ -601,17 +603,35 @@ export function AdminRunEdit({ id }) {
           <h1 className="display">{isNew ? `New ${noun}` : `Edit ${noun}`}</h1>
           {!isNew && saved && <ShareButton run={saved} />}
         </div>
+        {!isNew && saved && !saved.ended && (saved.kind === 'program' ? saved.class_today : saved.is_today) && (
+          <a className="jump-today" href="#att-title" onClick={(e) => { e.preventDefault(); document.getElementById('att-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+            <strong>{saved.kind === 'program' ? 'Class today' : 'Today'}</strong> · {(saved.signups || []).length} signed up, {(saved.attendees || []).filter((x) => x.date === (saved.kind === 'program' ? new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) : saved.date)).length} checked in · Jump to check-in ↓
+          </a>
+        )}
 
-        <fieldset className="field type-pick">
-          <legend className="label">What is it?</legend>
-          <div className="seg three-seg" role="radiogroup">
-            {['run', 'event', 'program'].map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''}
-                      onClick={() => setForm((f) => ({ ...f, kind: k }))}>{KIND_LABEL[k]}</button>
-            ))}
-          </div>
+        <label className="field type-pick">
+          <span className="label">What is it?</span>
+          <select className="input" value={kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} aria-label="Type of event">
+            {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
           <span className="hint">{KIND_HINT[kind]}</span>
-        </fieldset>
+        </label>
+        {kind === 'trek' && (
+          <div className="two-col">
+            <label className="field">
+              <span className="label">Difficulty</span>
+              <select className="input" value={form.difficulty || ''} onChange={set('difficulty')} aria-label="Difficulty">
+                <option value="">Not set</option>
+                {DIFFICULTY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">Distance (km) <span className="muted">(optional)</span></span>
+              <input className="input" inputMode="decimal" value={form.trek_km ?? ''} placeholder="12"
+                     onChange={(e) => setForm((f) => ({ ...f, trek_km: e.target.value.replace(/[^0-9.]/g, '').slice(0, 5) }))} />
+            </label>
+          </div>
+        )}
 
         <div className="field">
           <span className="label">Poster</span>
@@ -635,7 +655,7 @@ export function AdminRunEdit({ id }) {
         </div>
 
         <Field label="Title" required>
-          <input className="input" value={form.name} onChange={set('name')} placeholder={isProgram ? 'Animal Flow Level 1 · 4 weeks' : isEvent ? 'Mudgar Workshop' : 'Saturday 5K'} required />
+          <input className="input" value={form.name} onChange={set('name')} placeholder={isProgram ? 'Animal Flow Level 1 · 4 weeks' : kind === 'trek' ? 'Siruvani Trek' : isEvent ? 'Mudgar Workshop' : 'Saturday 5K'} required />
         </Field>
         <div className="two">
           <Field label={isProgram ? 'First class' : 'Date'} required>
@@ -1168,9 +1188,61 @@ function ProgramAttendance({ run, onChange }) {
           ))}
         </ol>
       )}
+      {!run.ended && <QuickCheckIn run={run} onChange={onChange} />}
       {!run.ended && <AddAttendee run={run} onChange={onChange} withDate />}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
+  );
+}
+
+// One-tap check-in from the sign-up list: no numbers to type. Programs check in for today; runs/events for the event day.
+function QuickCheckIn({ run, onChange }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(true);
+  const day = run.kind === 'program' ? today() : run.date;
+  const live = run.kind === 'program' ? run.class_today : run.check_in_live || run.is_today;
+  const done = new Set((run.attendees || []).filter((a) => a.date === day).map((a) => a.member_id));
+  const signups = (run.signups || []).filter((s) => s.status !== 'cancelled');
+  const pending = signups.filter((s) => !done.has(s.member_id));
+  const shown = pending.filter((s) => !q.trim() || `${s.name} ${s.phone}`.toLowerCase().includes(q.trim().toLowerCase()));
+  if (!signups.length) return null;
+
+  async function checkIn(s) {
+    setBusy(s.member_id); setError('');
+    try { onChange(await adminAddAttendee(run.id, s.phone, null, s.name, run.kind === 'program' ? day : null, null)); }
+    catch (err) { setError(messageFor(err.code)); } finally { setBusy(''); }
+  }
+
+  return (
+    <div className="quick-ci">
+      <div className="su-row">
+        <span className="label">{live ? (run.kind === 'program' ? "Today's class" : 'Check in from the list') : 'Signed up'} · {pending.length} of {signups.length} still to check in</span>
+        <button type="button" className="link small" onClick={() => setOpen((o) => !o)}>{open ? 'Hide' : 'Show'}</button>
+      </div>
+      {open && (
+        <>
+          {!live && <p className="hint">{run.kind === 'program' ? "It's not a class day, so check-ins here would count for today's date anyway. Use \"add by number\" with a date if you're backfilling." : 'Check-ins made here count for the event day.'}</p>}
+          {pending.length > 6 && <input className="input" type="search" placeholder="Find a name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a name" />}
+          {pending.length === 0 ? <p className="muted small">Everyone who signed up is checked in{run.kind === 'program' ? ' today' : ''}. 🎉</p> : (
+            <ul className="quick-list">
+              {shown.map((s) => (
+                <li key={s.member_id}>
+                  <span className="quick-copy">
+                    <span>{s.name}{s.test && <span className="pill-mini test-pill">Test</span>}</span>
+                    <span className="muted small">{s.phone}{s.payment === 'venue' && s.due > 0 ? ` · ₹${Number(s.due).toLocaleString('en-IN')} due at venue` : s.status === 'pending' && run.price > 0 ? ' · payment pending' : ''}</span>
+                  </span>
+                  <button type="button" className="btn small-btn" disabled={busy === s.member_id} onClick={() => checkIn(s)}>{busy === s.member_id ? '…' : 'Check in'}</button>
+                </li>
+              ))}
+              {shown.length === 0 && <li className="muted small">No match.</li>}
+            </ul>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1226,6 +1298,7 @@ function DayAttendance({ run, onChange }) {
           ))}
         </ol>
       )}
+      {!run.ended && <QuickCheckIn run={run} onChange={onChange} />}
       {!adding ? (
         <button className="btn ghost" onClick={() => setAdding(true)}>+ Add someone who couldn't scan</button>
       ) : (

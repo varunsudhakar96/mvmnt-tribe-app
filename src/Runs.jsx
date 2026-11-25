@@ -18,7 +18,9 @@ const isBlank = (v) => (Array.isArray(v) ? v.length === 0 : !String(v ?? '').tri
 const isRun = (r) => (r?.kind ?? 'run') === 'run';
 const isProgram = (r) => r?.kind === 'program';
 const noun = (r) => (isProgram(r) ? 'program' : isRun(r) ? 'run' : 'event');
-const KIND_TAG = { event: 'Event', program: 'Program' };
+const KIND_TAG = { event: 'Event', trek: 'Trek', program: 'Program' };
+const DIFF = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', extreme: 'Extreme' };
+export const trekInfo = (r) => [DIFF[r?.difficulty], r?.trek_km ? `${Number(r.trek_km)} km` : ''].filter(Boolean).join(' · ');
 const holding = (r) => r?.my_status === 'pending' || r?.my_status === 'confirmed';
 const pending = (r) => r?.my_status === 'pending';
 const online = (r) => r?.payment_mode === 'online';
@@ -72,6 +74,7 @@ export function UpcomingRuns() {
                   </span>
                   <span className="run-name">{r.name}</span>
                   {r.venue && <span className="muted run-venue">{r.venue}</span>}
+                  {r.kind === 'trek' && trekInfo(r) && <span className={`diff-tag diff-${r.difficulty || 'none'}`}>{trekInfo(r)}</span>}
                   <span className="muted run-venue">
                     {r.classes ? `${r.classes} classes` : ''}{r.my_classes ? ` · you've done ${r.my_classes}` : ''}
                     {r.class_today ? ' · class today' : r.next_class ? ` · next class ${nextClass(r)}` : ''}
@@ -108,6 +111,7 @@ export function UpcomingRuns() {
                   </span>
                   <span className="run-name">{r.name}</span>
                   {r.venue && <span className="muted run-venue">{r.venue}</span>}
+                  {r.kind === 'trek' && trekInfo(r) && <span className={`diff-tag diff-${r.difficulty || 'none'}`}>{trekInfo(r)}</span>}
                   {isProgram(r) && r.classes && <span className="muted run-venue">{r.classes} classes{r.my_classes ? ` · you've done ${r.my_classes}` : ''}</span>}
                   {r.price > 0 && <span className="price-tag">{rupees(r.price)}</span>}
                   {r.signed_up && <span className="signed-tag">✓ Signed up</span>}
@@ -271,9 +275,10 @@ export function RunPage({ id, profile }) {
             {run.price > 0 && !holding(run) && !run.is_past && (
               <p className="spots">{rupees(run.price)}{online(run) ? (run.pay_at_venue ? ' · pay in the app or at the venue' : ' · pay in the app to book') : ' · pay after you sign up'}</p>
             )}
-            {!run.is_past && run.signup_enabled && run.capacity != null && !holding(run) && (
-              <p className="spots">{run.spots_left > 0 ? `${run.spots_left} of ${run.capacity} spots left` : 'This one is full.'}</p>
+            {!run.is_past && run.signup_enabled && run.capacity != null && !holding(run) && run.spots_left <= 3 && (
+              <p className={`spots${run.spots_left > 0 ? ' few-left' : ''}`}>{run.spots_left > 1 ? `Only ${run.spots_left} spots left` : run.spots_left === 1 ? 'Last spot left' : 'This one is full.'}</p>
             )}
+            {run.kind === 'trek' && trekInfo(run) && <p className="spots"><span className={`diff-tag diff-${run.difficulty || 'none'}`}>{trekInfo(run)}</span></p>}
             {run.is_past && <p className="note">This {noun(run)} has {run.ended ? 'ended' : 'finished'}.</p>}
             {!run.is_past && !run.check_in_live && !run.signed_up && run.can_attend && venueScan(run) && (
               <p className="hint">{isProgram(run) ? 'Check-in opens at the first class.' : 'Check-in opens on the day.'} Scan the QR at the venue to check in.</p>

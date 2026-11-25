@@ -505,8 +505,7 @@ begin
   else
     v_classes := null; v_badge := null; v_dates := null; v_late := false;
   end if;
-  if v_cat <> 'weekend_run' then v_pb := false;
-  end if;
+  if v_cat <> 'weekend_run' then v_pb := false; end if;
   if v_mode = 'online' and v_price > 0 and v_price < 1 then raise exception 'bad_price'; end if;
   if v_mode <> 'online' or v_price = 0 then v_venue := false; end if;
   if v_id is null then

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from './api.js';
+import { supabase, restoreLogin } from './api.js';
 import { useRoute } from './router.js';
 import Login from './Login.jsx';
 import Home from './Home.jsx';
@@ -16,7 +16,10 @@ export default function App() {
   const { parts, query } = useRoute();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) { setSession(data.session); return; }
+      setSession((await restoreLogin()) ?? null); // nothing saved locally: try the cookie on our domain
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s ?? null));
     return () => data.subscription.unsubscribe();
   }, []);

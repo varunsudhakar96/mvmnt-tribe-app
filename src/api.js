@@ -5,6 +5,30 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 });
 
+// ---- Stay logged in ----
+// Safari throws away a site's saved data after a week without a visit, which logged people out. The app also
+// keeps the login in a first-party cookie set by /api/session on our own domain, which Safari leaves alone,
+// and restores from it when it opens and finds nothing saved. Quietly does nothing where /api isn't served (local tests).
+const keepLogin = (session) => {
+  if (!session?.refresh_token) return;
+  fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: session.refresh_token }), keepalive: true }).catch(() => {});
+};
+const forgetLogin = () => fetch('/api/session', { method: 'DELETE', keepalive: true }).catch(() => {});
+export async function restoreLogin() {
+  try {
+    const r = await fetch('/api/session', { headers: { Accept: 'application/json' } });
+    if (r.status !== 200) return null;
+    const s = await r.json();
+    if (!s?.access_token || !s?.refresh_token) return null;
+    const { data, error } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+    return error ? null : data.session;
+  } catch { return null; }
+}
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') keepLogin(session);
+  if (event === 'SIGNED_OUT') forgetLogin();
+});
+
 // Indian mobile numbers: accept +91, a leading 0 and spaces; return 10 digits or null.
 export function normalisePhone(raw) {
   let d = String(raw ?? '').replace(/\D/g, '');

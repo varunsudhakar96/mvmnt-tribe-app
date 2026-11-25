@@ -988,3 +988,21 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .stats dd .tabular { font-variant-numeric: tabular-nums; }
 .flag.flag-pb { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 0 7px; border-radius: 6px; }
 .pb-field { padding: 12px 14px; border: 1.5px solid var(--ok-line); background: var(--ok-bg); border-radius: 12px; }
+
+/* ---- Quick check-in from the sign-up list ---- */
+.quick-ci { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--field); }
+.quick-list { list-style: none; display: flex; flex-direction: column; }
+.quick-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.quick-list li:last-child { border-bottom: 0; }
+.quick-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jump-today { display: block; padding: 12px 14px; border-radius: 12px; background: var(--ok-bg); border: 1.5px solid var(--ok-line); color: var(--ok); text-decoration: none; font-size: 14px; }
+
+/* ---- Spots / trek / nudge / admin select ---- */
+.spots.few-left { color: var(--wait); font-weight: 700; }
+.diff-tag { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border: 1.5px solid var(--line); color: var(--ink); align-self: flex-start; }
+.diff-tag.diff-easy { border-color: var(--ok-line); color: var(--ok); background: var(--ok-bg); }
+.diff-tag.diff-moderate { border-color: var(--wait-line); color: var(--wait); background: var(--wait-bg); }
+.diff-tag.diff-hard, .diff-tag.diff-extreme { border-color: var(--bad-line); color: var(--bad); background: var(--bad-bg); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+select.input { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
+.nudge { padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
