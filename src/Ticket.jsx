@@ -6,6 +6,62 @@ import { href } from './router.js';
 const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const when = (r) => [runDate(r.date, { weekday: 'long', day: 'numeric', month: 'long' }), runTime(r.time)].filter(Boolean).join(' · ');
 
+// A calendar file (.ics) for the event; opens in Apple/Google Calendar on tap. Programs get the first class.
+function calendarLink(run) {
+  if (!run?.date) return null;
+  const d = run.date.replace(/-/g, '');
+  const t = run.time ? run.time.replace(':', '').slice(0, 4) + '00' : '';
+  const start = t ? `${d}T${t}` : d;
+  const [hh, mm] = run.time ? run.time.split(':').map(Number) : [0, 0];
+  const endH = String(Math.min(23, hh + 2)).padStart(2, '0');
+  const end = t ? `${d}T${endH}${String(mm).padStart(2, '0')}00` : d;
+  const esc = (x) => String(x || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => '\\' + m);
+  const desc = [run.description, run.map_url, `Ticket: ${run.my_ticket || ''}`, `https://mvmnttribe.com/#/run/${run.id}`].filter(Boolean).join('\n');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mvmnt Tribe//Ticket//EN', 'BEGIN:VEVENT',
+    `UID:${run.id}@mvmnttribe.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    t ? `DTSTART;TZID=Asia/Kolkata:${start}` : `DTSTART;VALUE=DATE:${start}`,
+    t ? `DTEND;TZID=Asia/Kolkata:${end}` : `DTEND;VALUE=DATE:${end}`,
+    `SUMMARY:${esc(run.name)}`, run.venue ? `LOCATION:${esc(run.venue)}` : null, `DESCRIPTION:${esc(desc)}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT12H', 'ACTION:DISPLAY', `DESCRIPTION:${esc(run.name)} tomorrow`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
+  return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(lines.join('\r\n'));
+}
+
+// Everything they need on the day: when, where (with a map link), class dates for programs, and any notes.
+function TicketDetails({ run }) {
+  const dates = Array.isArray(run.class_dates) ? run.class_dates.filter(Boolean) : [];
+  const ics = calendarLink(run);
+  return (
+    <dl className="ticket-details">
+      <div>
+        <dt>When</dt>
+        <dd>
+          {runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' })}
+          {run.time && <><br /><strong>{runTime(run.time)}</strong>{run.kind === 'run' || run.kind === 'trek' ? ' · be there 10 min early' : ''}</>}
+          {run.kind === 'program' && run.classes ? <><br />{run.classes} classes{dates.length ? '' : ' · dates from the organiser'}</> : null}
+        </dd>
+      </div>
+      {dates.length > 0 && (
+        <div>
+          <dt>Class dates</dt>
+          <dd className="class-dates">{dates.map((d) => <span key={d} className={`date-chip${d < new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) ? ' done' : ''}`}>{runDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span>)}</dd>
+        </div>
+      )}
+      {(run.venue || run.map_url) && (
+        <div>
+          <dt>Where</dt>
+          <dd>
+            {run.venue && <>{run.venue}<br /></>}
+            {run.map_url && <a className="link inline" href={run.map_url} target="_blank" rel="noreferrer">Open in Maps ↗</a>}
+          </dd>
+        </div>
+      )}
+      {run.description && <div><dt>Notes</dt><dd className="pre">{run.description}</dd></div>}
+      {ics && <div><dt /><dd><a className="link inline" href={ics} download={`${run.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.ics`}>Add to calendar</a></dd></div>}
+    </dl>
+  );
+}
+
 // The ticket: name, event, a QR the organiser scans, and the code in case the camera can't.
 export function Ticket({ run, name, onDone, backHref }) {
   const [qr, setQr] = useState('');
@@ -41,8 +97,9 @@ export function Ticket({ run, name, onDone, backHref }) {
       g.font = '900 86px "Barlow Condensed", "Arial Narrow", sans-serif';
       wrap(g, run.name.toUpperCase(), 80, 210, W - 160, 88, 2);
       g.font = '500 40px Barlow, Arial, sans-serif'; g.fillStyle = '#6b6b6b';
-      g.fillText(when(run), 80, 420);
+      g.fillText(runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (run.time ? ` · ${runTime(run.time)}` : ''), 80, 420);
       if (run.venue) g.fillText(run.venue, 80, 475);
+      else if (run.map_url) g.fillText('Location: see the event page in the app', 80, 475);
       g.fillStyle = '#0a0a0a'; g.font = '700 46px Barlow, Arial, sans-serif';
       g.fillText(name || '', 80, 560);
       g.drawImage(img, 240, 620, 600, 600);
@@ -107,6 +164,8 @@ export function Ticket({ run, name, onDone, backHref }) {
               : 'Keep this as proof of your spot. On the day, scan the venue QR to check in.'}
           </p>
         </div>
+        <div className="ticket-tear" aria-hidden="true" />
+        <TicketDetails run={run} />
       </section>
       <div className="stack tight">
         <button className="btn" onClick={save} disabled={!png}>{canShare ? 'Save or share ticket' : 'Save as image'}</button>

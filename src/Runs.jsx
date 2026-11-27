@@ -449,7 +449,7 @@ function RunActions({ run, loggedIn }) {
         )}
         {canSignup && (full
           ? <button className="btn" disabled>Full</button>
-          : <a className={attendLive ? 'btn ghost' : 'btn'} href={to(`run/${run.id}/signup`)}>{run.price > 0 && online(run) ? `Pay ${rupees(run.price)} & sign up` : 'Sign up'}</a>)}
+          : <a className={attendLive ? 'btn ghost' : 'btn'} href={to(`run/${run.id}/signup`)}>Sign up</a>)}
         {!loggedIn && (canSignup || attendLive) && (
           <p className="hint center">You'll log in with your number first.</p>
         )}
@@ -581,7 +581,7 @@ export function SignupPage({ id, profile }) {
           {!closed && !full && payFirst && (
             <div className="stack tight">
               <button className="btn" type="button" onClick={(e) => submit(e, 'pay')} disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>
-                {busy === 'pay' ? 'Opening payment…' : uploading.length ? 'Uploading…' : (due === 0 ? 'Sign up free with badge' : `${needTerms ? 'Agree, pay' : 'Pay'} ${rupees(due)} & sign up${preview(run) ? ' (test)' : ''}`)}
+                {busy === 'pay' ? 'Opening payment…' : uploading.length ? 'Uploading…' : (due === 0 ? 'Sign up free with badge' : `${needTerms ? 'Agree & sign up' : 'Sign up'} · ${rupees(due)}${preview(run) ? ' (test)' : ''}`)}
               </button>
               {run.pay_at_venue && (
                 <button className="btn ghost" type="button" onClick={(e) => submit(e, 'venue')} disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>

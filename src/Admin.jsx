@@ -1384,6 +1384,7 @@ function Signups({ run, onChange }) {
 
   return (
     <section className="signups" aria-labelledby="su-title">
+      {paid && run.revenue && <Revenue rev={run.revenue} />}
       <h2 className="section-title" id="su-title">
         Signed up · {confirmedN}{run.capacity != null ? ` of ${run.capacity}` : ''}{pendingN ? ` · ${pendingN} pending` : ''}
       </h2>
@@ -1763,5 +1764,34 @@ export function AdminTerms() {
         </div>
       )}
     </main>
+  );
+}
+
+
+// ---------- Revenue (paid events) ----------
+// Online = money that came through Razorpay. Marked paid = organiser confirmed a UPI/cash payment by hand; older ones
+// never recorded an amount, so they're valued at what was due (price minus any badge discount). Tests are left out.
+function Revenue({ rev }) {
+  const n = (k) => Number(rev[k] || 0);
+  const total = n('online_amt') + n('manual_amt');
+  const people = n('online_count') + n('manual_count');
+  if (!people && !n('pending_count') && !n('refund_count')) return null;
+  return (
+    <section className="revenue" aria-labelledby="rev-title">
+      <h2 className="section-title" id="rev-title">Revenue</h2>
+      <div className="rev-total">
+        <span className="rev-amt">{rupees(total)}</span>
+        <span className="muted">collected from {people} {people === 1 ? 'person' : 'people'}</span>
+      </div>
+      <dl className="rev-rows">
+        <div><dt>Paid online (Razorpay)</dt><dd>{rupees(n('online_amt'))}<small> · {n('online_count')}</small></dd></div>
+        {n('manual_count') > 0 && <div><dt>Marked paid by you <span className="muted">(UPI / cash)</span></dt><dd>{rupees(n('manual_amt'))}<small> · {n('manual_count')}</small></dd></div>}
+        {n('discount_count') > 0 && <div><dt>Badge discounts given</dt><dd>−{rupees(n('discount_amt'))}<small> · {n('discount_count')}</small></dd></div>}
+        {n('pending_count') > 0 && <div className="rev-pending"><dt>Still to collect</dt><dd>{rupees(n('pending_amt'))}<small> · {n('pending_count')} pending</small></dd></div>}
+        {n('refund_count') > 0 && <div className="rev-refund"><dt>Paid online, then removed</dt><dd>{rupees(n('refund_amt'))}<small> · {n('refund_count')}</small></dd></div>}
+      </dl>
+      {n('refund_count') > 0 && <p className="hint">Removed people who paid online still have their money with you unless you refund them in the Razorpay dashboard — this total doesn't include them.</p>}
+      {n('manual_count') > 0 && <p className="hint">Amounts you marked paid by hand are what was due, not what was verified in a bank statement.</p>}
+    </section>
   );
 }
