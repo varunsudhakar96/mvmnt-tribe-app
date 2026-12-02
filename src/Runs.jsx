@@ -615,7 +615,7 @@ export function SignupPage({ id, profile }) {
               </button>
               <p className="cause-line">{run.cause}</p>
               <button className="btn ghost" type="submit" disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>
-                {busy === 'default' ? 'Saving…' : needTerms ? 'Agree & just sign up' : 'Just sign up'}
+                {busy === 'default' ? 'Saving…' : needTerms ? 'Agree & sign up without donating' : 'Sign up without donating'}
               </button>
             </div>
           )}

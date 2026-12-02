@@ -103,7 +103,7 @@ await session(async (page, login) => {
   await login('9876500001');
   await page.goto(`${BASE}/#/run/${SANTA}/signup`); await page.waitForSelector('form.stack');
   const big = page.locator('.donate-choice .btn.cause'), plain = page.locator('.donate-choice .btn.ghost');
-  check('form ends with the green "Sign up & donate" (shine + leaf), the cause line, and a plain "Just sign up"', (await big.count()) === 1 && (await big.locator('.shine').count()) === 1 && (await big.innerText()).trim().toLowerCase() === 'sign up & donate' && (await page.locator('.donate-choice .cause-line').innerText()).includes('planting trees') && (await plain.innerText()).trim().toLowerCase() === 'just sign up');
+  check('form ends with the green "Sign up & donate" (shine + leaf), the cause line, and a plain "Sign up without donating"', (await big.count()) === 1 && (await big.locator('.shine').count()) === 1 && (await big.innerText()).trim().toLowerCase() === 'sign up & donate' && (await page.locator('.donate-choice .cause-line').innerText()).includes('planting trees') && (await plain.innerText()).trim().toLowerCase() === 'sign up without donating');
   check('button is green', /linear-gradient/.test(await big.evaluate((el) => getComputedStyle(el).backgroundImage)));
   await page.screenshot({ path: `${OUT}/santa-2b-form.png`, fullPage: true });
   await big.click();
@@ -127,7 +127,7 @@ await session(async (page, login) => {
   await login('9876500002');
   await page.goto(`${BASE}/#/run/${SANTA}/signup`); await page.waitForSelector('form.stack');
   await page.click('.donate-choice .btn.ghost'); await page.waitForSelector('.ticket');
-  check('"Just sign up" goes straight to the ticket, no donate step', donations.filter((d) => d === 'pledged').length === 1);
+  check('"Sign up without donating" goes straight to the ticket, no donate step', donations.filter((d) => d === 'pledged').length === 1);
   check('plain ticket, not green', (await page.locator('.ticket.donor').count()) === 0 && (await page.locator('.ticket').count()) === 1);
   await page.goto(`${BASE}/#/run/${SANTA}`); await page.waitForSelector('.event');
   check('event page offers "Donate to the cause"', (await page.locator('.donate-offer .btn.cause').count()) === 1);
