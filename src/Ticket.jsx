@@ -72,6 +72,7 @@ export function Ticket({ run, name, onDone, backHref }) {
   const due = priceFor(run);
   const venueDue = run.my_payment === 'venue' && due > 0;
   const paid = run.price > 0 && run.my_payment === 'confirmed';
+  const donated = run.my_donation === 'claimed' || run.my_donation === 'confirmed';
   const discNote = run.my_discount ? ` · ${run.my_discount.pct}% ${run.my_discount.name} badge discount` : '';
   const scanMode = run.checkin_mode === 'ticket' || run.checkin_mode === 'both';
 
@@ -90,10 +91,12 @@ export function Ticket({ run, name, onDone, backHref }) {
       const W = 1080, H = 1500;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#0a0a0a';
+      g.fillStyle = donated ? '#f1faf3' : '#fff'; g.fillRect(0, 0, W, H);
+      if (donated) { g.fillStyle = '#0b7a3b'; g.fillRect(0, 0, W, 18); }
+      g.fillStyle = donated ? '#0b7a3b' : '#0a0a0a';
       g.font = '800 40px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left';
-      g.fillText('MVMNT TRIBE · TICKET', 80, 110);
+      g.fillText(donated ? 'MVMNT TRIBE · TICKET · TREE PLANTER' : 'MVMNT TRIBE · TICKET', 80, 110);
+      g.fillStyle = '#0a0a0a';
       g.font = '900 86px "Barlow Condensed", "Arial Narrow", sans-serif';
       wrap(g, run.name.toUpperCase(), 80, 210, W - 160, 88, 2);
       g.font = '500 40px Barlow, Arial, sans-serif'; g.fillStyle = '#6b6b6b';
@@ -107,7 +110,7 @@ export function Ticket({ run, name, onDone, backHref }) {
       g.font = '800 54px "Barlow Condensed", "Arial Narrow", sans-serif';
       g.fillText(code, W / 2, 1300);
       g.font = '500 32px Barlow, Arial, sans-serif'; g.fillStyle = '#6b6b6b';
-      g.fillText(run.my_test ? 'TEST TICKET · not a real booking' : venueDue ? `Pay ${rupees(due)} at the venue${discNote}` : paid ? `Paid ${rupees(due)}${discNote}` : 'Show this at the door', W / 2, 1360);
+      g.fillText(run.my_test ? 'TEST TICKET · not a real booking' : venueDue ? `Pay ${rupees(due)} at the venue${discNote}` : paid ? `Paid ${rupees(due)}${discNote}` : donated ? 'Donated to the cause · thank you' : 'Show this at the door', W / 2, 1360);
       g.fillText('mvmnttribe', W / 2, 1440);
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
       if (!dead && blob) {
@@ -143,9 +146,9 @@ export function Ticket({ run, name, onDone, backHref }) {
   return (
     <main className="shell ticket-shell">
       {backHref && <header className="topbar"><a className="link back" href={backHref}>‹ Back</a></header>}
-      <section className="ticket" aria-label="Your ticket">
+      <section className={`ticket${donated ? ' donor' : ''}`} aria-label="Your ticket">
         <div className="ticket-head">
-          <p className="eyebrow">{onDone ? "You're in" : 'Your ticket'}</p>
+          <p className="eyebrow">{onDone ? "You're in" : 'Your ticket'}{donated && <span className="donor-tag"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l5 7h-3l4 5h-4l3 4H7l3-4H6l4-5H7z" /><path d="M12 18v4" /></svg>Tree planter</span>}</p>
           <h1 className="display">{run.name}</h1>
           <p className="muted">{when(run)}{run.venue ? ` · ${run.venue}` : ''}</p>
         </div>
@@ -157,6 +160,7 @@ export function Ticket({ run, name, onDone, backHref }) {
           {run.my_test && <p className="preview-banner ticket-note">Test ticket · not a real booking</p>}
           {venueDue && <p className="pending-banner ticket-note">Pay {rupees(due)} at the venue</p>}
           {paid && <p className="signed-banner ticket-note"><span aria-hidden="true">✓</span> Paid {rupees(due)}</p>}
+          {donated && <p className="signed-banner ticket-note donor-note">🌳 {run.my_donation === 'confirmed' ? `Donated${run.my_donation_inr ? ` ${rupees(run.my_donation_inr)}` : ''} — thank you` : 'Donation noted — thank you'}</p>}
           {run.my_discount && (paid || venueDue) && <p className="muted small center">{run.my_discount.pct}% off with your {run.my_discount.name} badge</p>}
           <p className="hint center">
             {scanMode

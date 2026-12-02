@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { upcomingRuns, pastEvents, runDetail, checkInRun, shareRun, signUp, cancelSignup, claimPayment, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, fmtTime, parseTime, pace, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
+import { upcomingRuns, pastEvents, runDetail, checkInRun, shareRun, signUp, cancelSignup, claimPayment, setDonation, donor, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, fmtTime, parseTime, pace, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
 import { go, href } from './router.js';
 import Badge from './Badge.jsx';
 import { Ticket } from './Ticket.jsx';
+import { amenity } from './amenities.jsx';
 
 // A draft the organiser shared for testing: not listed anywhere, sign-ups and payments are tests.
 const preview = (r) => r && r.published === false;
@@ -236,8 +237,10 @@ export function RunPage({ id, profile }) {
       {!error && run === undefined && <p className="muted">Loading…</p>}
       {!error && run === null && <p className="muted">{messageFor('run_not_found')}</p>}
 
+      {run && run.theme === 'christmas' && <Snow />}
+      {run && <BodyTheme theme={run.theme} />}
       {run && (
-        <article className="event">
+        <article className={`event${run.theme && run.theme !== 'none' ? ` theme-${run.theme}` : ''}`}>
           {run.poster_url && <img className="event-poster" src={run.poster_url} alt={`${run.name} poster`} />}
           <div className="event-copy">
             {preview(run) && <p className="preview-banner">Preview · not live yet. Sign-ups here are tests and don't count.</p>}
@@ -253,6 +256,7 @@ export function RunPage({ id, profile }) {
             <p className="eyebrow">
               {run.is_today && !isProgram(run) && <span className="today">Today</span>}
               {KIND_TAG[run.kind] && <span className="kind-tag">{KIND_TAG[run.kind]}</span>}
+              {run.theme === 'christmas' && <span className="xmas-tag">Christmas special</span>}
               {isProgram(run) ? `${run.is_today || run.check_in_live || run.is_past ? 'Started' : 'Starts'} ${when(run)}` : when(run)}
             </p>
             <h1 className="display">{run.name}</h1>
@@ -268,6 +272,8 @@ export function RunPage({ id, profile }) {
               <a className="link inline" href={run.map_url} target="_blank" rel="noreferrer">Open in Maps</a>
             )}
             {run.description && <p className="event-desc">{run.description}</p>}
+            {Array.isArray(run.route_points) && run.route_points.length > 0 && <RouteSection point={run.route_points[0]} />}
+            {Array.isArray(run.amenities) && run.amenities.length > 0 && <Included keys={run.amenities} />}
             {isProgram(run) && run.classes && !run.my_classes && !holding(run) && (
               <p className="spots">{run.classes} classes{run.badge ? ` · finish them all to earn ${run.badge.name}` : ''}</p>
             )}
@@ -291,6 +297,7 @@ export function RunPage({ id, profile }) {
             )}
 
             {holding(run) && run.price > 0 && !run.is_past && <PayCard run={run} onChange={setRun} />}
+            {holding(run) && run.donation_on && !run.is_past && <DonateCard run={run} onChange={setRun} />}
 
             {holding(run) && !run.is_past && !(run.checked_in && !isProgram(run)) && !(isProgram(run) && run.my_classes > 0) && (
               <div className="my-signup">
@@ -449,7 +456,28 @@ function RunActions({ run, loggedIn }) {
         )}
         {canSignup && (full
           ? <button className="btn" disabled>Full</button>
-          : <a className={attendLive ? 'btn ghost' : 'btn'} href={to(`run/${run.id}/signup`)}>Sign up</a>)}
+          : run.donation_on && !attendLive
+            ? (
+              <div className="cause-cta">
+                <a className="btn cause" href={to(`run/${run.id}/signup?donate=1`)}>
+                  <span className="shine" aria-hidden="true" />
+                  <LeafIcon />Sign up & donate
+                </a>
+                <p className="cause-line">{run.cause}</p>
+                <a className="btn ghost" href={to(`run/${run.id}/signup`)}>Just sign up</a>
+              </div>
+            )
+          : run.cause && !attendLive
+            ? (
+              <div className="cause-cta">
+                <a className="btn cause" href={to(`run/${run.id}/signup`)}>
+                  <span className="shine" aria-hidden="true" />
+                  <LeafIcon />Sign up
+                </a>
+                <p className="cause-line">{run.cause}</p>
+              </div>
+            )
+            : <a className={attendLive ? 'btn ghost' : 'btn'} href={to(`run/${run.id}/signup`)}>Sign up</a>)}
         {!loggedIn && (canSignup || attendLive) && (
           <p className="hint center">You'll log in with your number first.</p>
         )}
@@ -470,6 +498,8 @@ export function SignupPage({ id, profile }) {
   const [disc, setDisc] = useState(''); // chosen badge discount key, '' = none
   const [terms, setTerms] = useState(null);   // participation terms, when they still need agreeing
   const [agreed, setAgreed] = useState(false);
+  const wantsDonate = /[?&]donate=1/.test(window.location.hash);
+  const [donating, setDonating] = useState(false); // after sign-up: show the donate screen before the ticket
 
   useEffect(() => {
     runDetail(id)
@@ -509,7 +539,12 @@ export function SignupPage({ id, profile }) {
           throw err;
         }
       } else {
-        setDone(await signUp(id, clean, payFirst && how === 'venue', canDiscount ? disc : null, agreed));
+        let r = await signUp(id, clean, payFirst && how === 'venue', canDiscount ? disc : null, agreed);
+        if (wantsDonate && r.donation_on && r.my_donation === 'none') {
+          try { r = await setDonation(id, 'pledged'); } catch { /* the sign-up stands; they can donate from the event page */ }
+        }
+        if (wantsDonate && r.donation_on && r.my_donation === 'pledged') setDonating(true);
+        setDone(r);
       }
     } catch (err) {
       setError(messageFor(err.code));
@@ -519,6 +554,7 @@ export function SignupPage({ id, profile }) {
   }
 
   if (done && pending(done) && !online(done)) return <PendingScreen run={done} onChange={setDone} onDone={() => go(`run/${id}`)} />;
+  if (done && donating && done.donation_on) return <DonateScreen run={done} onChange={setDone} onDone={() => setDonating(false)} />;
   if (done) return <Ticket run={done} name={profile?.name} onDone={() => go(`run/${id}`)} />;
 
   const editing = holding(run);
@@ -535,7 +571,7 @@ export function SignupPage({ id, profile }) {
         <form className="stack" onSubmit={submit} noValidate>
           <div>
             <p className="eyebrow">{when(run)}</p>
-            <h1 className="display">{editing ? 'Your answers' : 'Sign up'}</h1>
+            <h1 className="display">{editing ? 'Your answers' : wantsDonate && run.donation_on ? 'Sign up & donate' : 'Sign up'}</h1>
             <p className="lede">{run.name}</p>
           </div>
           <div className="as-who">
@@ -916,5 +952,125 @@ function RunLogged({ r, onDone }) {
       </div>
       <button className="btn" onClick={onDone}>Done</button>
     </main>
+  );
+}
+
+
+// ---------- Route, amenities, donations, theme bits ----------
+function RouteSection({ point }) {
+  if (!point || (!point.image_url && !point.note)) return null;
+  return (
+    <section className="route" aria-label="Route">
+      <h2 className="section-title">Route</h2>
+      {point.image_url && <img className="route-img-full" src={point.image_url} alt="Route" loading="lazy" />}
+      {point.note && <p className="route-note">{point.note}</p>}
+      {point.map_url && <a className="link inline" href={point.map_url} target="_blank" rel="noreferrer">Open in Maps</a>}
+    </section>
+  );
+}
+
+// Sets a page-wide background for themed events, and clears it on the way out.
+function BodyTheme({ theme }) {
+  useEffect(() => {
+    if (!theme || theme === 'none') return undefined;
+    document.documentElement.dataset.theme = theme;
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [theme]);
+  return null;
+}
+
+const donateUpi = (r) => `upi://pay?pa=${encodeURIComponent(r.upi_id)}&pn=${encodeURIComponent('Mvmnt Tribe')}${r.donation_inr ? `&am=${Number(r.donation_inr)}` : ''}&cu=INR&tn=${encodeURIComponent(`Donation · ${r.name}`.slice(0, 40))}`;
+
+// The donate step: QR / UPI button, then "I've donated". Shown right after a Sign up & donate, and on the event page until settled.
+function DonateCard({ run, onChange, compact = false }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [open, setOpen] = useState(false);
+  const st = run.my_donation || 'none';
+  const mark = async (state) => {
+    setBusy(true); setErr('');
+    try { onChange(await setDonation(run.id, state)); } catch (e) { setErr(messageFor(e.code)); } finally { setBusy(false); }
+  };
+  if (st === 'confirmed') return <p className="pay-done donor-done"><TreeIcon /> Donated{run.my_donation_inr ? ` ${rupees(run.my_donation_inr)}` : ''}. Thank you for planting with us.</p>;
+  if (st === 'claimed') return <p className="pay-done donor-done"><TreeIcon /> Thanks! Your donation is being confirmed by the organiser.</p>;
+  if (st === 'none' && !open) {
+    return (
+      <div className="donate-offer">
+        <button type="button" className="btn cause small" onClick={() => mark('pledged')} disabled={busy}><span className="shine" aria-hidden="true" /><LeafIcon />Donate to the cause</button>
+        <p className="cause-line">{run.cause}</p>
+      </div>
+    );
+  }
+  return (
+    <section className="pay-card donate-card" aria-labelledby="don-title">
+      <h2 className="section-title" id="don-title"><TreeIcon /> Donate{run.donation_inr ? ` ${rupees(run.donation_inr)}` : ''}</h2>
+      <p className="muted">{run.cause}{run.donation_inr ? '' : ' Any amount helps.'}</p>
+      {run.payment_qr_url && <img className="pay-qr" src={run.payment_qr_url} alt="Donation QR code" />}
+      {run.upi_id && <a className="btn cause" href={donateUpi(run)}><span className="shine" aria-hidden="true" />Donate with UPI app</a>}
+      {run.payment_qr_url && <a className="link inline center-link" href={run.payment_qr_url} download target="_blank" rel="noreferrer">Save the QR to pay from another app</a>}
+      {run.upi_id && <p className="hint center">UPI ID: <strong>{run.upi_id}</strong></p>}
+      <button type="button" className="btn ghost" onClick={() => mark('claimed')} disabled={busy}>{busy ? 'Saving…' : "I've donated"}</button>
+      {!compact && <button type="button" className="link" onClick={() => mark('none')} disabled={busy}>Maybe later</button>}
+      {err && <p className="error" role="alert">{err}</p>}
+    </section>
+  );
+}
+
+function DonateScreen({ run, onChange, onDone }) {
+  const done = run.my_donation === 'claimed' || run.my_donation === 'confirmed';
+  return (
+    <main className="shell confirm donate-screen">
+      <div className="confirm-body">
+        <p className="signed-banner"><span aria-hidden="true">✓</span> You're signed up</p>
+        <h1 className="display">{done ? 'Thank you.' : 'Now, the trees.'}</h1>
+        <p className="lede">{done ? <>Your ticket for <strong>{run.name}</strong> is ready.</> : <>Your spot for <strong>{run.name}</strong> is booked. Donate now and your ticket turns green.</>}</p>
+        <DonateCard run={run} onChange={onChange} compact />
+      </div>
+      <button className={done ? 'btn' : 'btn ghost'} onClick={onDone}>{done ? 'Show my ticket' : 'Skip for now'}</button>
+    </main>
+  );
+}
+
+const TreeIcon = () => (
+  <svg className="tree" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 2l5 7h-3l4 5h-4l3 4H7l3-4H6l4-5H7z" /><path d="M12 18v4" />
+  </svg>
+);
+
+function Included({ keys }) {
+  const items = keys.map(amenity).filter(Boolean);
+  if (!items.length) return null;
+  return (
+    <section className="included" aria-label="What's included">
+      <h2 className="section-title">Included</h2>
+      <ul className="amen-list">
+        {items.map((a) => <li key={a.key}>{a.icon}<span>{a.label}</span></li>)}
+      </ul>
+    </section>
+  );
+}
+
+const LeafIcon = () => (
+  <svg className="leaf" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 4c-8 0-14 4-14 11a5 5 0 0 0 5 5c7 0 9-8 9-16z" /><path d="M6 20c2-5 6-9 10-11" />
+  </svg>
+);
+const PinIcon = () => (
+  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" />
+  </svg>
+);
+
+// Gentle CSS snow for the Christmas theme. Fixed overlay, no pointer events, off when the user prefers reduced motion.
+const FLAKES = Array.from({ length: 36 }, (_, i) => ({
+  left: (i * 37 + 11) % 100, size: 4 + ((i * 7) % 7), dur: 9 + ((i * 5) % 9), delay: -((i * 3) % 12), drift: ((i % 5) - 2) * 18, op: 0.5 + ((i * 13) % 5) / 10,
+}));
+function Snow() {
+  return (
+    <div className="snow" aria-hidden="true">
+      {FLAKES.map((f, i) => (
+        <span key={i} className="flake" style={{ left: `${f.left}%`, width: f.size, height: f.size, opacity: f.op, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`, '--drift': `${f.drift}px` }} />
+      ))}
+    </div>
   );
 }

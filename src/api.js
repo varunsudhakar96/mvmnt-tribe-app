@@ -127,6 +127,7 @@ const MESSAGES = {
   already_paid: "You've already paid for this one.",
   not_online: 'This event takes payment by UPI QR. Use the QR below.',
   not_signed_up: 'Sign up first, then pay.',
+  donations_off: 'Donations aren\'t open on this event.',
   not_paid_event: 'This one is free.',
   amount_mismatch: "That payment amount doesn't match. Please message the organiser.",
   checkout_failed: "Razorpay didn't load. Check your connection and try again.",
@@ -300,6 +301,10 @@ export const adminWaiver = () => rpc('admin_waiver');
 export const adminSetWaiver = (text) => rpc('admin_set_waiver', { p_text: text });
 export const cancelSignup = (id) => rpc('cancel_signup', { p_id: id });
 export const claimPayment = (id) => rpc('claim_payment', { p_id: id });
+// Sign up & donate: 'pledged' when they pick that button, 'claimed' when they tap I've donated, 'none' to step back
+export const setDonation = (id, state) => rpc('set_donation', { p_id: id, p_state: state });
+export const adminSetDonation = (id, memberId, state, amount = null) => rpc('admin_set_donation', { p_id: id, p_member: memberId, p_state: state, p_amount: amount ?? null });
+export const donor = (run) => run?.my_donation === 'claimed' || run?.my_donation === 'confirmed';
 export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree, p_time_sec: timeSec ?? null });
 // Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.
 export const setPb5k = (sec, on = null) => rpc('set_pb_5k', { p_time_sec: sec, p_on: on });
@@ -348,7 +353,13 @@ export const adminMembers = () => rpc('admin_members');
 // Wipes a member's password so they can set a new one at next login. Runs, badges and bookings stay.
 export const adminResetLogin = (phone) => rpc('admin_reset_login', { p_phone: phone });
 export const adminSetPayment = (id, memberId, status) => rpc('admin_set_payment', { p_id: id, p_member: memberId, p_status: status });
-export const adminSaveRun = (run) => rpc('admin_save_run', { p: run });
+export async function adminSaveRun(run) {
+  const r = await rpc('admin_save_run', { p: run });
+  // theme / cause / amenities / route points live in their own setter so the main save stays untouched
+  const { theme = 'none', cause = '', amenities = [], route_points = [], donation_inr = '' } = run;
+  return rpc('admin_save_extras', { p_id: r.id, p: { theme, cause, amenities, route_points, donation_inr } });
+}
+export const uploadRouteImage = (file) => uploadPoster(file, 1400, 'image/jpeg');
 export const adminDeleteRun = (id) => rpc('admin_delete_run', { p_id: id });
 export const adminNewQr = (id) => rpc('admin_new_qr', { p_id: id });
 export const adminAddAttendee = (id, phone, km, name, date, timeSec = null) => rpc('admin_add_attendee', { p_id: id, p_phone: phone, p_km: km, p_name: name || null, p_date: date || null, p_time_sec: timeSec ?? null });

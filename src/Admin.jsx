@@ -1,8 +1,9 @@
+import { AMENITIES } from './amenities.jsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 const Scanner = lazy(() => import('./Scanner.jsx'));
 import QRCode from 'qrcode';
 import {
-  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, uploadPoster, normalisePhone,
+  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, adminSetDonation, uploadPoster, uploadRouteImage, normalisePhone,
   adminEndEvent, adminClearTests, adminResetLogin, adminWaiver, adminSetWaiver, adminTierDiscounts, adminSetTierDiscount, adminListBadges, adminSaveBadge, uploadBadgeImage, adminBadgeDetail, adminFindMembers, adminGiveBadge, adminTakeBadge, signedFileUrls, adminScanTicket, readScan,
   checkinLink, messageFor, runDate, runTime, fmtTime, parseTime, pace,
 } from './api.js';
@@ -473,7 +474,7 @@ function AdminGroup({ title, runs, empty }) {
 
 // ---------- Add / edit ----------
 const EMPTY = { kind: 'run', name: '', date: '', time: '06:00', venue: '', map_url: '', description: '', run_km: '5', poster_url: '',
-  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false, difficulty: '', trek_km: '' };
+  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false, difficulty: '', trek_km: '', theme: 'none', cause: '', amenities: [], route_points: [], donation_inr: '' };
 const CHECKIN = [['venue_qr', 'They scan the venue QR'], ['ticket', 'You scan their ticket'], ['both', 'Either']];
 const KIND_LABEL = { run: 'Run', event: 'Event', trek: 'Trek', program: 'Program' };
 const DIFFICULTY = [['easy', 'Easy'], ['moderate', 'Moderate'], ['hard', 'Hard'], ['extreme', 'Extreme']];
@@ -515,12 +516,13 @@ export function AdminRunEdit({ id }) {
         setSaved(r);
         setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])),
                   price: r.price ? String(r.price) : '', kind: r.kind || 'run',
-                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run, difficulty: r.difficulty || '', trek_km: r.trek_km ?? '' });
+                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run, difficulty: r.difficulty || '', trek_km: r.trek_km ?? '', theme: r.theme || 'none', cause: r.cause || '', amenities: r.amenities || [], route_points: r.route_points || [], donation_inr: r.donation_inr ? String(r.donation_inr) : '' });
       })
       .catch((e) => setError(messageFor(e.code)));
   }, [id, isNew]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const donationMode = !!(form?.cause || '').trim() && !(Number(form?.price) > 0);
 
   async function pickPoster(e) {
     const file = e.target.files?.[0];
@@ -674,6 +676,48 @@ export function AdminRunEdit({ id }) {
         <Field label="Details" hint={isEvent ? 'Optional: what happens, who it is for, what to bring.' : 'Optional: route, distance, what to bring.'}>
           <textarea className="input area" rows={3} value={form.description} onChange={set('description')} />
         </Field>
+        {!isProgram && <RouteSection point={(form.route_points || [])[0] || null} onChange={(pt) => setForm((f) => ({ ...f, route_points: pt ? [pt] : [] }))} />}
+
+        <section className="builder" aria-labelledby="amen-h">
+          <h2 className="section-title" id="amen-h">What's included</h2>
+          <p className="hint">Tick what people get on the day. Shows as an "Included" list on the event page.</p>
+          <div className="amen-grid" role="group" aria-label="Amenities">
+            {AMENITIES.map((a) => {
+              const on = (form.amenities || []).includes(a.key);
+              return (
+                <button type="button" key={a.key} className={`amen-chip${on ? ' on' : ''}`} aria-pressed={on}
+                        onClick={() => setForm((f) => ({ ...f, amenities: on ? f.amenities.filter((k) => k !== a.key) : [...(f.amenities || []), a.key] }))}>
+                  {a.icon}<span>{a.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="builder" aria-labelledby="look-h">
+          <h2 className="section-title" id="look-h">Look & feel</h2>
+          <Field label="Theme" hint={form.theme === 'christmas' ? 'Snow falls over the event page and the header gets a festive tag.' : 'Plain, like every other event.'}>
+            <select className="input" value={form.theme || 'none'} onChange={set('theme')} aria-label="Theme">
+              <option value="none">Default</option>
+              <option value="christmas">Christmas · snow</option>
+            </select>
+          </Field>
+          <Field label="Sign-up for a cause" hint={Number(form.price) > 0
+              ? 'Optional. On a priced event this turns the sign-up button green with a shine and puts this line under it.'
+              : 'Optional. On a free event people get two buttons: plain “Sign up”, and a green “Sign up & donate” that shows your UPI QR after they sign up. Donors get a green ticket.'}>
+            <input className="input" value={form.cause || ''} onChange={set('cause')} maxLength={140} placeholder="Every rupee goes towards planting trees" />
+          </Field>
+          {donationMode && (
+            <>
+              <Field label="Suggested donation (₹)" hint="Optional. Pre-fills the UPI amount and the Confirm button in your sign-up list. People can still give any amount.">
+                <input className="input" inputMode="numeric" value={form.donation_inr ?? ''} placeholder="Any amount"
+                       onChange={(e) => setForm((f) => ({ ...f, donation_inr: e.target.value.replace(/\D/g, '').slice(0, 6) }))} />
+              </Field>
+              {!(form.payment_qr_url || form.upi_id) && <p className="hint warn">Add your UPI QR or UPI ID under Payment below, or the donate button won't appear.</p>}
+            </>
+          )}
+        </section>
+
         {isProgram && (
           <section className="builder" aria-labelledby="prog-h">
             <h2 className="section-title" id="prog-h">Program</h2>
@@ -763,10 +807,11 @@ export function AdminRunEdit({ id }) {
               </span>
             </label>
           )}
-          {Number(form.price) > 0 && form.payment_mode !== 'online' && (
+          {((Number(form.price) > 0 && form.payment_mode !== 'online') || donationMode) && (
             <>
+              {donationMode && <p className="hint">Free event with a cause: this QR and UPI ID are what donors see.</p>}
               <div className="field">
-                <span className="label">Payment QR</span>
+                <span className="label">{donationMode ? 'Donation QR' : 'Payment QR'}</span>
                 <button type="button" className={`poster-pick qr-pick${form.payment_qr_url ? ' has' : ''}`}
                         onClick={() => payRef.current?.click()} disabled={busy === 'payqr'}>
                   {form.payment_qr_url
@@ -1384,7 +1429,7 @@ function Signups({ run, onChange }) {
 
   return (
     <section className="signups" aria-labelledby="su-title">
-      {paid && run.revenue && <Revenue rev={run.revenue} />}
+      {run.revenue && <Revenue rev={run.revenue} />}
       <h2 className="section-title" id="su-title">
         Signed up · {confirmedN}{run.capacity != null ? ` of ${run.capacity}` : ''}{pendingN ? ` · ${pendingN} pending` : ''}
       </h2>
@@ -1420,6 +1465,9 @@ function Signups({ run, onChange }) {
                       <button className="link inline" disabled={busy === p.member_id} onClick={() => setPay(p.member_id, 'none')}>Undo</button>
                     )}
                   </div>
+                )}
+                {(run.donation_on || p.donation !== 'none') && p.donation && p.donation !== 'none' && (
+                  <DonationRow run={run} p={p} busy={busy === `don-${p.member_id}`} onChange={onChange} setBusy={setBusy} setError={setError} />
                 )}
                 {fields.some((f) => answerText(p.answers?.[f.id], f)) && (
                   <div className="su-answers">
@@ -1773,9 +1821,9 @@ export function AdminTerms() {
 // never recorded an amount, so they're valued at what was due (price minus any badge discount). Tests are left out.
 function Revenue({ rev }) {
   const n = (k) => Number(rev[k] || 0);
-  const total = n('online_amt') + n('manual_amt');
-  const people = n('online_count') + n('manual_count');
-  if (!people && !n('pending_count') && !n('refund_count')) return null;
+  const total = n('online_amt') + n('manual_amt') + n('donation_amt');
+  const people = n('online_count') + n('manual_count') + n('donation_count');
+  if (!people && !n('pending_count') && !n('refund_count') && !n('donation_claimed') && !n('donation_pledged')) return null;
   return (
     <section className="revenue" aria-labelledby="rev-title">
       <h2 className="section-title" id="rev-title">Revenue</h2>
@@ -1784,7 +1832,10 @@ function Revenue({ rev }) {
         <span className="muted">collected from {people} {people === 1 ? 'person' : 'people'}</span>
       </div>
       <dl className="rev-rows">
-        <div><dt>Paid online (Razorpay)</dt><dd>{rupees(n('online_amt'))}<small> · {n('online_count')}</small></dd></div>
+        {(n('online_count') > 0 || n('manual_count') > 0 || !n('donation_count')) && <div><dt>Paid online (Razorpay)</dt><dd>{rupees(n('online_amt'))}<small> · {n('online_count')}</small></dd></div>}
+        {n('donation_count') > 0 && <div className="rev-donation"><dt>Donations confirmed</dt><dd>{rupees(n('donation_amt'))}<small> · {n('donation_count')}</small></dd></div>}
+        {n('donation_claimed') > 0 && <div className="rev-pending"><dt>Say they've donated · check & confirm</dt><dd><small>{n('donation_claimed')}</small></dd></div>}
+        {n('donation_pledged') > 0 && <div><dt>Chose to donate, not paid yet</dt><dd><small>{n('donation_pledged')}</small></dd></div>}
         {n('manual_count') > 0 && <div><dt>Marked paid by you <span className="muted">(UPI / cash)</span></dt><dd>{rupees(n('manual_amt'))}<small> · {n('manual_count')}</small></dd></div>}
         {n('discount_count') > 0 && <div><dt>Badge discounts given</dt><dd>−{rupees(n('discount_amt'))}<small> · {n('discount_count')}</small></dd></div>}
         {n('pending_count') > 0 && <div className="rev-pending"><dt>Still to collect</dt><dd>{rupees(n('pending_amt'))}<small> · {n('pending_count')} pending</small></dd></div>}
@@ -1793,5 +1844,64 @@ function Revenue({ rev }) {
       {n('refund_count') > 0 && <p className="hint">Removed people who paid online still have their money with you unless you refund them in the Razorpay dashboard — this total doesn't include them.</p>}
       {n('manual_count') > 0 && <p className="hint">Amounts you marked paid by hand are what was due, not what was verified in a bank statement.</p>}
     </section>
+  );
+}
+
+
+// ---------- Route: one photo of the loop plus a description ----------
+function RouteSection({ point, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const p = point || { label: 'Route', image_url: '', note: '' };
+  const update = (patch) => { const next = { ...p, label: 'Route', ...patch }; onChange(next.image_url || (next.note || '').trim() ? next : null); };
+  async function pick(e) {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    setErr(''); setBusy(true);
+    try { update({ image_url: await uploadRouteImage(file) }); }
+    catch (x) { setErr(messageFor(x.code)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <section className="builder route-builder" aria-labelledby="route-h">
+      <h2 className="section-title" id="route-h">Route</h2>
+      <p className="hint">Optional. A picture of the route (a map screenshot works) and a few words on it — where it starts, the loop, where to regroup.</p>
+      <label className={`route-img wide${p.image_url ? ' has' : ''}`}>
+        {p.image_url ? <img src={p.image_url} alt="" /> : <span>{busy ? 'Uploading…' : '+ Route photo or map'}</span>}
+        <input type="file" accept="image/*" hidden onChange={pick} disabled={busy} />
+      </label>
+      {p.image_url && <button type="button" className="link small" onClick={() => update({ image_url: '' })}>Remove photo</button>}
+      <textarea className="input area" rows={3} value={p.note || ''} maxLength={600} placeholder="Starts and ends at the main gate. One loop of the park, about 3.4 km, water at the halfway point."
+                aria-label="Route description" onChange={(e) => update({ note: e.target.value })} />
+      {err && <p className="error" role="alert">{err}</p>}
+    </section>
+  );
+}
+
+// ---------- Donation state per sign-up ----------
+const DON_LABEL = { pledged: 'Chose to donate', claimed: 'Says donated', confirmed: 'Donated' };
+function DonationRow({ run, p, busy, onChange, setBusy, setError }) {
+  const [amt, setAmt] = useState(run.donation_inr ? String(run.donation_inr) : '');
+  const [ask, setAsk] = useState(false);
+  async function set(state, amount) {
+    setBusy(`don-${p.member_id}`); setError('');
+    try { onChange(await adminSetDonation(run.id, p.member_id, state, amount)); setAsk(false); }
+    catch (e) { setError(messageFor(e.code)); } finally { setBusy(''); }
+  }
+  return (
+    <div className="pay-row don-row">
+      <span className={`pay-chip don-${p.donation}`}>🌱 {DON_LABEL[p.donation]}{p.donation === 'confirmed' && p.donation_inr ? ` · ${rupees(p.donation_inr)}` : ''}</span>
+      {p.donation === 'confirmed'
+        ? <button className="link inline" disabled={busy} onClick={() => set('none')}>Undo</button>
+        : ask
+          ? (
+            <span className="don-confirm">
+              <input className="input mini" inputMode="numeric" value={amt} placeholder="₹" aria-label="Donation amount" onChange={(e) => setAmt(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+              <button className="link inline" disabled={busy} onClick={() => set('confirmed', amt ? Number(amt) : null)}>Confirm</button>
+              <button className="link inline" onClick={() => setAsk(false)}>Cancel</button>
+            </span>
+          )
+          : <button className="link inline" disabled={busy} onClick={() => (run.donation_inr ? set('confirmed', Number(run.donation_inr)) : setAsk(true))}>{run.donation_inr ? `Confirm ${rupees(run.donation_inr)}` : 'Confirm donation'}</button>}
+    </div>
   );
 }
