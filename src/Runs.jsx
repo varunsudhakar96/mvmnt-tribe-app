@@ -459,12 +459,8 @@ function RunActions({ run, loggedIn }) {
           : run.donation_on && !attendLive
             ? (
               <div className="cause-cta">
-                <a className="btn cause" href={to(`run/${run.id}/signup?donate=1`)}>
-                  <span className="shine" aria-hidden="true" />
-                  <LeafIcon />Sign up & donate
-                </a>
+                <a className="btn cause" href={to(`run/${run.id}/signup`)}><span className="shine" aria-hidden="true" />Sign up</a>
                 <p className="cause-line">{run.cause}</p>
-                <a className="btn ghost" href={to(`run/${run.id}/signup`)}>Just sign up</a>
               </div>
             )
           : run.cause && !attendLive
@@ -498,7 +494,7 @@ export function SignupPage({ id, profile }) {
   const [disc, setDisc] = useState(''); // chosen badge discount key, '' = none
   const [terms, setTerms] = useState(null);   // participation terms, when they still need agreeing
   const [agreed, setAgreed] = useState(false);
-  const wantsDonate = /[?&]donate=1/.test(window.location.hash);
+  const [wantsDonate, setWantsDonate] = useState(false); // set by the button they press at the bottom of the form
   const [donating, setDonating] = useState(false); // after sign-up: show the donate screen before the ticket
 
   useEffect(() => {
@@ -521,6 +517,8 @@ export function SignupPage({ id, profile }) {
 
   async function submit(e, how = 'default') {
     e?.preventDefault?.();
+    const donate = how === 'donate';
+    if (donate) setWantsDonate(true);
     const miss = fields.filter((f) => f.required && isBlank(answers[f.id])).map((f) => f.id);
     setMissing(miss);
     if (miss.length) { setError(messageFor('answer_required')); return; }
@@ -540,10 +538,10 @@ export function SignupPage({ id, profile }) {
         }
       } else {
         let r = await signUp(id, clean, payFirst && how === 'venue', canDiscount ? disc : null, agreed);
-        if (wantsDonate && r.donation_on && r.my_donation === 'none') {
+        if (donate && r.donation_on && r.my_donation === 'none') {
           try { r = await setDonation(id, 'pledged'); } catch { /* the sign-up stands; they can donate from the event page */ }
         }
-        if (wantsDonate && r.donation_on && r.my_donation === 'pledged') setDonating(true);
+        if (donate && r.donation_on && r.my_donation === 'pledged') setDonating(true);
         setDone(r);
       }
     } catch (err) {
@@ -571,7 +569,7 @@ export function SignupPage({ id, profile }) {
         <form className="stack" onSubmit={submit} noValidate>
           <div>
             <p className="eyebrow">{when(run)}</p>
-            <h1 className="display">{editing ? 'Your answers' : wantsDonate && run.donation_on ? 'Sign up & donate' : 'Sign up'}</h1>
+            <h1 className="display">{editing ? 'Your answers' : 'Sign up'}</h1>
             <p className="lede">{run.name}</p>
           </div>
           <div className="as-who">
@@ -609,7 +607,19 @@ export function SignupPage({ id, profile }) {
           {!closed && !full && needTerms && <Terms terms={terms} agreed={agreed} onChange={setAgreed} />}
 
           {error && run && <p className={error === messageFor('payment_cancelled') ? 'note' : 'error'} role="alert">{error}</p>}
-          {!closed && !full && !payFirst && (
+          {!closed && !full && !payFirst && run.donation_on && !editing && (
+            <div className="stack tight donate-choice">
+              <button className="btn cause" type="button" onClick={(e) => submit(e, 'donate')} disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>
+                <span className="shine" aria-hidden="true" /><LeafIcon />
+                {busy === 'donate' ? 'Saving…' : uploading.length ? 'Uploading…' : needTerms ? 'Agree, sign up & donate' : 'Sign up & donate'}
+              </button>
+              <p className="cause-line">{run.cause}</p>
+              <button className="btn ghost" type="submit" disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>
+                {busy === 'default' ? 'Saving…' : needTerms ? 'Agree & just sign up' : 'Just sign up'}
+              </button>
+            </div>
+          )}
+          {!closed && !full && !payFirst && !(run.donation_on && !editing) && (
             <button className="btn" type="submit" disabled={!!busy || uploading.length > 0 || (needTerms && !agreed)}>
               {busy ? 'Saving…' : uploading.length ? 'Uploading…' : editing ? 'Save answers' : needTerms ? 'Agree & sign up' : 'Confirm sign-up'}
             </button>

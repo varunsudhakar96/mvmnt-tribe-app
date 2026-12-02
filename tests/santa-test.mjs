@@ -88,11 +88,8 @@ await session(async (page) => {
   check('snow overlay present, 36 flakes, does not block taps', (await page.locator('.snow .flake').count()) === 36 && (await page.locator('.snow').evaluate((el) => getComputedStyle(el).pointerEvents)) === 'none');
   check('Christmas tag in the header', t.includes('christmas special'));
   check('pastel Christmas background on the page', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'christmas' && /gradient/.test(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage)));
-  const btn = page.locator('.dock .btn.cause');
-  check('two choices: green "Sign up & donate" (shine + leaf) and plain "Just sign up"', (await btn.count()) === 1 && (await btn.locator('.shine').count()) === 1 && (await btn.innerText()).trim().toLowerCase() === 'sign up & donate' && (await page.locator('.dock .btn.ghost:has-text("Just sign up")').count()) === 1);
-  check('cause line between them', (await page.locator('.cause-line').innerText()).includes('planting trees'));
-  check('donate button links to the signup with donate=1', (await btn.getAttribute('href')).includes(`run/${SANTA}/signup?donate=1`));
-  check('button is green', /rgb\(1[0-9], 1[0-9]{2}, 7[0-9]\)|linear-gradient/.test(await btn.evaluate((el) => getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor)));
+  const dockBtn = page.locator('.dock .btn.cause');
+  check('event page: one green shiny "Sign up" (no leaf, no "donate") with the cause line under it', (await dockBtn.count()) === 1 && (await dockBtn.locator('.shine').count()) === 1 && (await dockBtn.locator('.leaf').count()) === 0 && (await dockBtn.innerText()).trim().toLowerCase() === 'sign up' && (await page.locator('.dock .cause-line').innerText()).includes('planting trees'));
   check('Route: one image + description', (await page.locator('.route-img-full').count()) === 1 && t.includes('one loop of the park'));
   const amen = await page.locator('.amen-list li').allInnerTexts();
   check('Included lists the 5 ticked amenities with icons', amen.length === 5 && amen.join('|').includes('Refreshments') && (await page.locator('.amen-list svg').count()) === 5);
@@ -104,9 +101,12 @@ await session(async (page) => {
 // 1b. Member signs up & donates
 await session(async (page, login) => {
   await login('9876500001');
-  await page.goto(`${BASE}/#/run/${SANTA}/signup?donate=1`); await page.waitForSelector('form.stack');
-  check('form headed "Sign up & donate"', (await page.locator('h1.display').innerText()).toLowerCase() === 'sign up & donate');
-  await page.click('button[type=submit]');
+  await page.goto(`${BASE}/#/run/${SANTA}/signup`); await page.waitForSelector('form.stack');
+  const big = page.locator('.donate-choice .btn.cause'), plain = page.locator('.donate-choice .btn.ghost');
+  check('form ends with the green "Sign up & donate" (shine + leaf), the cause line, and a plain "Just sign up"', (await big.count()) === 1 && (await big.locator('.shine').count()) === 1 && (await big.innerText()).trim().toLowerCase() === 'sign up & donate' && (await page.locator('.donate-choice .cause-line').innerText()).includes('planting trees') && (await plain.innerText()).trim().toLowerCase() === 'just sign up');
+  check('button is green', /linear-gradient/.test(await big.evaluate((el) => getComputedStyle(el).backgroundImage)));
+  await page.screenshot({ path: `${OUT}/santa-2b-form.png`, fullPage: true });
+  await big.click();
   await page.waitForSelector('.donate-screen');
   check('after sign-up: pledged, donate screen with QR, UPI button and I\'ve donated', donations[0] === 'pledged' && (await page.locator('.donate-card .pay-qr').count()) === 1 && (await page.locator('.donate-card a.btn.cause:has-text("Donate with UPI app")').count()) === 1 && (await page.locator('button:has-text("I\'ve donated")').count()) === 1);
   check('UPI link carries the suggested ₹500 and the cause', (await page.locator('.donate-card a.btn.cause').getAttribute('href')).includes('am=500') && (await page.locator('.donate-card a.btn.cause').getAttribute('href')).includes('Donation'));
@@ -126,8 +126,8 @@ await session(async (page, login) => {
 await session(async (page, login) => {
   await login('9876500002');
   await page.goto(`${BASE}/#/run/${SANTA}/signup`); await page.waitForSelector('form.stack');
-  check('plain signup form headed "Sign up"', (await page.locator('h1.display').innerText()).toLowerCase() === 'sign up');
-  await page.click('button[type=submit]'); await page.waitForSelector('.ticket');
+  await page.click('.donate-choice .btn.ghost'); await page.waitForSelector('.ticket');
+  check('"Just sign up" goes straight to the ticket, no donate step', donations.filter((d) => d === 'pledged').length === 1);
   check('plain ticket, not green', (await page.locator('.ticket.donor').count()) === 0 && (await page.locator('.ticket').count()) === 1);
   await page.goto(`${BASE}/#/run/${SANTA}`); await page.waitForSelector('.event');
   check('event page offers "Donate to the cause"', (await page.locator('.donate-offer .btn.cause').count()) === 1);

@@ -1064,7 +1064,9 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .chip-btn { padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
 /* ---- Sign-up for a cause: green button with a passing shine ---- */
-.cause-cta { display: flex; flex-direction: column; gap: 8px; }
+.cause-cta { display: flex; flex-direction: column; gap: 6px; }
+.cause-cta .cause-line { font-size: 13px; }
+.donate-choice .cause-line { margin-bottom: 4px; }
 .btn.cause { position: relative; overflow: hidden; gap: 10px; background: linear-gradient(135deg, #0b7a3b 0%, #15964c 55%, #0b7a3b 100%); color: #fff; box-shadow: 0 8px 22px rgba(11, 122, 59, .32); }
 .btn.cause .leaf { position: relative; z-index: 1; }
 .btn.cause .shine { position: absolute; top: -40%; bottom: -40%; left: -30%; width: 34%; background: linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 100%); transform: skewX(-20deg); animation: shine 3.2s ease-in-out infinite; pointer-events: none; }
