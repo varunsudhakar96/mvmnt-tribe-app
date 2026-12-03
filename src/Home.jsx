@@ -68,6 +68,7 @@ export default function Home() {
     if (a === 'ticket' && b) return <TicketLanding code={b} profile={profile} />;
     if (a === 'run' && b && c === 'checkin') return <CheckInPage id={b} code={query.get('c') || ''} onLogged={load} />;
     if (a === 'run' && b) return <RunPage id={b} profile={profile} />;
+    if (a === 'e' && b) return <RunPage slug={b} profile={profile} />;
     if (a === 'leaderboard') return <Leaderboard profile={profile} />;
     if (a === 'events') return <Events profile={profile} />;
     if (a === 'admin') {

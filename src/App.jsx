@@ -37,6 +37,7 @@ export default function App() {
   const [a, b, c] = parts;
   if (!a) return <Landing profile={null} />;
   if (a === 'run' && b && !c) return <RunPage id={b} profile={null} />;
+  if (a === 'e' && b && !c) return <RunPage slug={b} profile={null} />;
   if (a === 'leaderboard') return <Leaderboard profile={null} />;
   if (a === 'events') return <Events profile={null} />;
   if (a === 'ticket' && b) return <TicketLanding code={b} profile={null} />;

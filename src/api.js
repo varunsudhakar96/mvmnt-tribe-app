@@ -62,6 +62,8 @@ const MESSAGES = {
   no_account: "This number doesn't have an account yet. Create one first.",
   // runs
   run_not_found: 'This event is no longer listed.',
+  slug_taken: 'That short link is already used by another event. Try a different one.',
+  slug_short: 'The short link needs at least 3 letters.',
   not_today: 'Check-in opens on the day of the run.',
   wrong_code: "This QR code isn't for this run. Scan the code at the start line.",
   no_form: "Check-in isn't set up for this run yet. Let the organiser know.",
@@ -292,6 +294,9 @@ export const upcomingRuns = () => rpc('upcoming_runs');
 export const pastEvents = () => rpc('past_events');
 export const leaderboard = () => rpc('public_leaderboard');
 export const runDetail = (id) => rpc('run_detail', { p_id: id });
+export const runBySlug = (slug) => rpc('run_by_slug', { p_slug: slug });
+// The link to share for an event: the short one when it has a short name
+export const runLink = (run) => run?.slug && run.published !== false ? `${window.location.origin}/${run.slug}` : `${window.location.origin}${window.location.pathname}#/run/${run.id}`;  // drafts keep the private long link
 export const attendRun = (id, code) => rpc('attend_run', { p_id: id, p_code: code });
 export const signUp = (id, answers, venue = false, discount = null, agree = false) => rpc('sign_up_for_run', { p_id: id, p_answers: answers, p_venue: venue, p_discount: discount || null, p_agree: !!agree });
 // Participation terms: one text, accepted once per version (at sign-up or first check-in).
@@ -356,8 +361,8 @@ export const adminSetPayment = (id, memberId, status) => rpc('admin_set_payment'
 export async function adminSaveRun(run) {
   const r = await rpc('admin_save_run', { p: run });
   // theme / cause / amenities / route points live in their own setter so the main save stays untouched
-  const { theme = 'none', cause = '', amenities = [], route_points = [], donation_inr = '' } = run;
-  return rpc('admin_save_extras', { p_id: r.id, p: { theme, cause, amenities, route_points, donation_inr } });
+  const { theme = 'none', cause = '', amenities = [], route_points = [], donation_inr = '', slug = '' } = run;
+  return rpc('admin_save_extras', { p_id: r.id, p: { theme, cause, amenities, route_points, donation_inr, slug } });
 }
 export const uploadRouteImage = (file) => uploadPoster(file, 1400, 'image/jpeg');
 export const adminDeleteRun = (id) => rpc('admin_delete_run', { p_id: id });
@@ -457,7 +462,7 @@ export async function signedFileUrls(paths, seconds = 3600) {
 
 // ---- Share a run ----
 export async function shareRun(run) {
-  const url = `${window.location.origin}${window.location.pathname}#/run/${run.id}`;
+  const url = runLink(run);
   const when = [runDate(run.date, { weekday: 'short', day: 'numeric', month: 'short' }), runTime(run.time)].filter(Boolean).join(', ');
   const text = run.published === false
     ? `Preview of "${run.name}" on the Mvmnt Tribe app (not live yet — sign-ups here are tests):`

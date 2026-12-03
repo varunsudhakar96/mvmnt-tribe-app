@@ -50,3 +50,15 @@ grant execute on function public.admin_set_donation(uuid, uuid, text, numeric) t
 -- _run_admin signups gained: donation, donation_inr; revenue shown when price > 0 or any donation exists
 -- _revenue gained: donation_amt, donation_count (confirmed), donation_claimed (say donated, to check), donation_pledged
 -- admin_save_extras accepts donation_inr
+
+-- Re-signing up after a cancel reuses the old registration row; start the donation fresh (confirmed ones stay).
+create or replace function public._reset_donation_on_revive() returns trigger language plpgsql as $$
+begin
+  if old.status = 'cancelled' and new.status in ('pending','confirmed') and new.donation in ('pledged','claimed') then
+    new.donation := 'none'; new.donation_inr := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_reset_donation_on_revive on registrations;
+create trigger trg_reset_donation_on_revive before update of status on registrations
+  for each row execute function _reset_donation_on_revive();

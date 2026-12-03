@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { upcomingRuns, pastEvents, runDetail, checkInRun, shareRun, signUp, cancelSignup, claimPayment, setDonation, donor, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, fmtTime, parseTime, pace, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
+import { upcomingRuns, pastEvents, runDetail, runBySlug, checkInRun, shareRun, signUp, cancelSignup, claimPayment, setDonation, donor, payOnline, testPay, uploadSignupFile, priceFor, discounted, waiver, fmtTime, parseTime, pace, prefill, readScan, messageFor, runDate, runTime, formatPhone } from './api.js';
 import { go, href } from './router.js';
 import Badge from './Badge.jsx';
 import { Ticket } from './Ticket.jsx';
@@ -200,16 +200,17 @@ export function BadgeImg({ badge, size = 72, dim = false }) {
 }
 
 // ---------- Run event page (public: works logged out) ----------
-export function RunPage({ id, profile }) {
+export function RunPage({ id: idProp, slug, profile }) {
   const loggedIn = Boolean(profile);
   const [run, setRun] = useState(undefined);
   const [error, setError] = useState('');
   const [cancelAsk, setCancelAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const id = idProp || run?.id;   // opened by short name: the id arrives with the event
 
   const refresh = useCallback(async () => {
-    try { setRun(await runDetail(id)); } catch (e) { setError(messageFor(e.code)); }
-  }, [id]);
+    try { setRun((await (idProp ? runDetail(idProp) : runBySlug(slug))) ?? null); } catch (e) { setError(messageFor(e.code)); }
+  }, [idProp, slug]);
   useEffect(() => { refresh(); }, [refresh]);
 
   async function cancel() {

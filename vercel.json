@@ -2,15 +2,31 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{ "type": "host", "value": "mvmnt-tribe-app.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "mvmnt-tribe-app.vercel.app"
+        }
+      ],
       "destination": "https://mvmnttribe.com/",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "mvmnt-tribe-app.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "mvmnt-tribe-app.vercel.app"
+        }
+      ],
       "destination": "https://mvmnttribe.com/:path*",
       "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/:slug([a-z0-9-]+)",
+      "destination": "/index.html"
     }
   ]
 }

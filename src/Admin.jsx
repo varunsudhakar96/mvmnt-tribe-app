@@ -474,7 +474,7 @@ function AdminGroup({ title, runs, empty }) {
 
 // ---------- Add / edit ----------
 const EMPTY = { kind: 'run', name: '', date: '', time: '06:00', venue: '', map_url: '', description: '', run_km: '5', poster_url: '',
-  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false, difficulty: '', trek_km: '', theme: 'none', cause: '', amenities: [], route_points: [], donation_inr: '' };
+  signup_enabled: true, signup_fields: [], capacity: '', price: '', payment_qr_url: '', upi_id: '', classes: '', badge_id: '', payment_mode: 'online', pay_at_venue: false, checkin_mode: 'venue_qr', published: true, discounts_allowed: true, class_dates: [], late_join: false, waiver_required: true, pb_run: false, difficulty: '', trek_km: '', theme: 'none', cause: '', amenities: [], route_points: [], donation_inr: '', slug: '' };
 const CHECKIN = [['venue_qr', 'They scan the venue QR'], ['ticket', 'You scan their ticket'], ['both', 'Either']];
 const KIND_LABEL = { run: 'Run', event: 'Event', trek: 'Trek', program: 'Program' };
 const DIFFICULTY = [['easy', 'Easy'], ['moderate', 'Moderate'], ['hard', 'Hard'], ['extreme', 'Extreme']];
@@ -516,7 +516,7 @@ export function AdminRunEdit({ id }) {
         setSaved(r);
         setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])),
                   price: r.price ? String(r.price) : '', kind: r.kind || 'run',
-                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run, difficulty: r.difficulty || '', trek_km: r.trek_km ?? '', theme: r.theme || 'none', cause: r.cause || '', amenities: r.amenities || [], route_points: r.route_points || [], donation_inr: r.donation_inr ? String(r.donation_inr) : '' });
+                  classes: r.classes ? String(r.classes) : '', badge_id: r.badge_id || '', payment_mode: r.payment_mode || 'manual', pay_at_venue: !!r.pay_at_venue, checkin_mode: r.checkin_mode || 'venue_qr', published: r.published !== false, discounts_allowed: r.discounts_allowed !== false, class_dates: r.class_dates || [], late_join: !!r.late_join, waiver_required: r.waiver_required !== false, pb_run: !!r.pb_run, difficulty: r.difficulty || '', trek_km: r.trek_km ?? '', theme: r.theme || 'none', cause: r.cause || '', amenities: r.amenities || [], route_points: r.route_points || [], donation_inr: r.donation_inr ? String(r.donation_inr) : '', slug: r.slug || '' });
       })
       .catch((e) => setError(messageFor(e.code)));
   }, [id, isNew]);
@@ -658,6 +658,13 @@ export function AdminRunEdit({ id }) {
 
         <Field label="Title" required>
           <input className="input" value={form.name} onChange={set('name')} placeholder={isProgram ? 'Animal Flow Level 1 · 4 weeks' : kind === 'trek' ? 'Siruvani Trek' : isEvent ? 'Mudgar Workshop' : 'Saturday 5K'} required />
+        </Field>
+        <Field label="Short link" hint={isNew ? 'Made from the title when you save. You can change it afterwards.' : saved?.published === false ? 'Works once the event is published. Until then share the preview link below.' : 'Letters, numbers and dashes. This is the link to share.'}>
+          <div className="slug-row">
+            <span className="slug-prefix">mvmnttribe.com/</span>
+            <input className="input" value={form.slug || ''} onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').slice(0, 40) }))} placeholder={isNew ? 'auto' : 'santa-run'} aria-label="Short link" />
+            {!isNew && saved?.slug && saved.slug === form.slug && saved.published !== false && <CopyLink url={`${window.location.origin}/${saved.slug}`} />}
+          </div>
         </Field>
         <div className="two">
           <Field label={isProgram ? 'First class' : 'Date'} required>
@@ -1904,4 +1911,14 @@ function DonationRow({ run, p, busy, onChange, setBusy, setError }) {
           : <button className="link inline" disabled={busy} onClick={() => (run.donation_inr ? set('confirmed', Number(run.donation_inr)) : setAsk(true))}>{run.donation_inr ? `Confirm ${rupees(run.donation_inr)}` : 'Confirm donation'}</button>}
     </div>
   );
+}
+
+
+function CopyLink({ url }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 1500); }
+    catch { window.prompt('Copy this link', url); }
+  };
+  return <button type="button" className="link inline" onClick={copy}>{done ? 'Copied' : 'Copy'}</button>;
 }

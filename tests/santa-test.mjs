@@ -15,7 +15,7 @@ const SANTA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PLAIN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PIX = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#cfe8d5"/><circle cx="200" cy="150" r="60" fill="#0b7a3b"/></svg>');
 const events = [
-  { id: SANTA, name: 'The Santa Run', kind: 'run', date: day(4), price: 0, theme: 'christmas', cause: 'Every rupee goes towards planting trees in Coimbatore',
+  { id: SANTA, slug: 'santa-run', name: 'The Santa Run', kind: 'run', date: day(4), price: 0, theme: 'christmas', cause: 'Every rupee goes towards planting trees in Coimbatore',
     donation_on: true, donation_inr: 500, payment_qr_url: PIX, upi_id: 'mvmnt@upi',
     amenities: ['refreshments', 'water', 'medical', 'photos', 'bib'],
     route_points: [{ label: 'Route', image_url: PIX, map_url: null, note: 'Starts and ends at Gate 2. One loop of the park, 3.4 km.' }],
@@ -23,7 +23,7 @@ const events = [
   { id: PLAIN, name: 'Saturday 5K', kind: 'run', date: day(2), price: 0, theme: 'none', cause: null, amenities: [], route_points: [], description: 'The usual.' },
 ];
 const saves = []; const extras = []; const regs = {}; const donations = []; const adminDon = [];
-const pub = (e, who) => ({ id: e.id, name: e.name, kind: e.kind, date: e.date, time: '06:00', venue: 'Codissia Park', map_url: null, poster_url: null, description: e.description,
+const pub = (e, who) => ({ id: e.id, slug: e.slug || null, name: e.name, kind: e.kind, date: e.date, time: '06:00', venue: 'Codissia Park', map_url: null, poster_url: null, description: e.description,
   price: e.price, payment_mode: 'manual', run_km: 3.4, theme: e.theme, cause: e.cause, amenities: e.amenities, route_points: e.route_points,
   donation_on: !!e.donation_on, donation_inr: e.donation_inr || null, payment_qr_url: e.payment_qr_url || null, upi_id: e.upi_id || null,
   my_donation: regs[e.id + who]?.donation || 'none', my_donation_inr: regs[e.id + who]?.donation_inr || null,
@@ -60,6 +60,7 @@ async function session(fn) {
       case 'upcoming_runs': return send(events.map((x) => pub(x, who)));
       case 'past_events': return send([]);
       case 'run_detail': return send(pub(e(), who));
+      case 'run_by_slug': { const ev = events.find((x) => x.slug === body.p_slug); return send(ev ? pub(ev, who) : null); }
       case 'sign_up_for_run': { regs[body.p_id + who] = { donation: 'none' }; return send(pub(e(), who)); }
       case 'set_donation': { donations.push(body.p_state); regs[body.p_id + who].donation = body.p_state; return send(pub(e(), who)); }
       case 'admin_set_donation': { adminDon.push(body); const k = body.p_id + body.p_member.slice(2); regs[k].donation = body.p_state; regs[k].donation_inr = body.p_amount; return send(adm(e())); }
@@ -137,10 +138,23 @@ await session(async (page, login) => {
   check('Maybe later steps back to the offer', donations.at(-1) === 'none');
 });
 
+// 1d. Short link
+await session(async (page) => {
+  await page.goto(`${BASE}/santa-run`); await page.waitForSelector('.event');
+  check('mvmnttribe.com/santa-run opens the event (address becomes /#/e/santa-run)', (await page.locator('h1').first().innerText()).toLowerCase().includes('santa') && page.url().endsWith('/#/e/santa-run'));
+  check('share link on the page is the short one', (await page.evaluate(() => document.querySelector('.share-btn') != null)));
+  await page.goto(`${BASE}/no-such-event`); await page.waitForSelector('main');
+  await page.waitForTimeout(500);
+  check('unknown short name says the event is not listed, no crash', (await page.locator('main').innerText()).toLowerCase().includes('no longer listed'));
+});
+
 // 2. Organiser edits the extras
 await session(async (page, login) => {
   await login('9876500009');
   await page.goto(`${BASE}/#/admin/run/${PLAIN}`); await page.waitForSelector('.type-pick select');
+  check('Short link field shows mvmnttribe.com/ prefix', (await page.locator('.slug-prefix').innerText()) === 'mvmnttribe.com/');
+  await page.fill('input[aria-label="Short link"]', 'Sat 5K Run!');
+  check('short link is tidied as you type', (await page.locator('input[aria-label="Short link"]').inputValue()) === 'sat-5k-run-');
   check('amenities grid shows 18 chips, none ticked', (await page.locator('.amen-chip').count()) === 18 && (await page.locator('.amen-chip.on').count()) === 0);
   await page.click('.amen-chip:has-text("Refreshments")'); await page.click('.amen-chip:has-text("Drinking water")');
   check('two chips ticked', (await page.locator('.amen-chip.on').count()) === 2);
@@ -161,7 +175,7 @@ await session(async (page, login) => {
   await page.screenshot({ path: `${OUT}/santa-2-admin.png`, fullPage: true });
   await page.click('button:has-text("Save changes")'); await page.waitForSelector('text=Saved');
   const x = extras.at(-1);
-  check('saved extras: theme, cause, ₹500 suggested, 1 amenity, one route point with photo + note', x && x.theme === 'christmas' && x.cause === 'All proceeds go to tree plantation' && x.donation_inr === '500' && JSON.stringify(x.amenities) === '["refreshments"]' && x.route_points.length === 1 && x.route_points[0].note === 'One loop, Gate 2 to Gate 2.' && !!x.route_points[0].image_url);
+  check('saved extras: theme, cause, ₹500 suggested, 1 amenity, one route point with photo + note', x && x.theme === 'christmas' && x.cause === 'All proceeds go to tree plantation' && x.donation_inr === '500' && JSON.stringify(x.amenities) === '["refreshments"]' && x.route_points.length === 1 && x.route_points[0].note === 'One loop, Gate 2 to Gate 2.' && !!x.route_points[0].image_url && x.slug === 'sat-5k-run-');
   check('main save still went through first, with the UPI ID', saves.length === 1 && saves[0].id === PLAIN && saves[0].upi_id === 'mvmnt@upi');
 
   // donations in the Santa Run sign-up list

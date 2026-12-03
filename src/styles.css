@@ -1125,3 +1125,8 @@ html[data-theme="christmas"] .flake { background: #fff; box-shadow: 0 0 10px rgb
 html[data-theme="christmas"] .event-copy { position: relative; }
 html[data-theme="christmas"] .amen-list li, html[data-theme="christmas"] .route-note { color: var(--ink); }
 html[data-theme="christmas"] .event .muted, html[data-theme="christmas"] .event-desc, html[data-theme="christmas"] .event .eyebrow, html[data-theme="christmas"] .event .hint { color: #3a4a44; }
+
+/* ---- Short link ---- */
+.slug-row { display: flex; align-items: center; gap: 8px; }
+.slug-prefix { color: var(--muted); font-size: 15px; white-space: nowrap; }
+.slug-row .input { flex: 1; min-width: 0; }

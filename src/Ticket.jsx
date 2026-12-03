@@ -16,7 +16,7 @@ function calendarLink(run) {
   const endH = String(Math.min(23, hh + 2)).padStart(2, '0');
   const end = t ? `${d}T${endH}${String(mm).padStart(2, '0')}00` : d;
   const esc = (x) => String(x || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => '\\' + m);
-  const desc = [run.description, run.map_url, `Ticket: ${run.my_ticket || ''}`, `https://mvmnttribe.com/#/run/${run.id}`].filter(Boolean).join('\n');
+  const desc = [run.description, run.map_url, `Ticket: ${run.my_ticket || ''}`, run.slug ? `https://mvmnttribe.com/${run.slug}` : `https://mvmnttribe.com/#/run/${run.id}`].filter(Boolean).join('\n');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mvmnt Tribe//Ticket//EN', 'BEGIN:VEVENT',
     `UID:${run.id}@mvmnttribe.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     t ? `DTSTART;TZID=Asia/Kolkata:${start}` : `DTSTART;VALUE=DATE:${start}`,
