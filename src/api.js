@@ -367,6 +367,8 @@ export async function adminSaveRun(run) {
 export const uploadRouteImage = (file) => uploadPoster(file, 1400, 'image/jpeg');
 export const adminDeleteRun = (id) => rpc('admin_delete_run', { p_id: id });
 export const adminNewQr = (id) => rpc('admin_new_qr', { p_id: id });
+// Organiser override: put someone on the list by phone, sold out or not
+export const adminAddSignup = (id, phone, name, paid = false) => rpc('admin_add_signup', { p_id: id, p_phone: phone, p_name: name || null, p_paid: paid });
 export const adminAddAttendee = (id, phone, km, name, date, timeSec = null) => rpc('admin_add_attendee', { p_id: id, p_phone: phone, p_km: km, p_name: name || null, p_date: date || null, p_time_sec: timeSec ?? null });
 export const adminRemoveAttendee = (id, memberId, date) => rpc('admin_remove_attendee', { p_id: id, p_member: memberId, p_date: date || null });
 export const adminScanTicket = (code, eventId, km) => rpc('admin_scan_ticket', { p_code: code, p_event: eventId || null, p_km: km ?? null });

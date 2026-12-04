@@ -1130,3 +1130,10 @@ html[data-theme="christmas"] .event .muted, html[data-theme="christmas"] .event-
 .slug-row { display: flex; align-items: center; gap: 8px; }
 .slug-prefix { color: var(--muted); font-size: 15px; white-space: nowrap; }
 .slug-row .input { flex: 1; min-width: 0; }
+
+/* ---- Add someone (admin) ---- */
+.add-signup-row { margin: -6px 0 12px; font-size: 15px; }
+.add-signup { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px dashed var(--line); border-radius: 14px; margin-bottom: 14px; }
+.add-signup .row-actions { display: flex; align-items: center; gap: 14px; }
+.add-signup .ok { color: var(--ok); font-weight: 600; margin: 0; }
+.btn.small { height: 44px; font-size: 16px; padding: 0 18px; width: auto; }

@@ -13,6 +13,8 @@ const exe = ['/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-br
 
 const SANTA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PLAIN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const FULLID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const adds = [];
 const PIX = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#cfe8d5"/><circle cx="200" cy="150" r="60" fill="#0b7a3b"/></svg>');
 const events = [
   { id: SANTA, slug: 'santa-run', name: 'The Santa Run', kind: 'run', date: day(4), price: 0, theme: 'christmas', cause: 'Every rupee goes towards planting trees in Coimbatore',
@@ -21,6 +23,7 @@ const events = [
     route_points: [{ label: 'Route', image_url: PIX, map_url: null, note: 'Starts and ends at Gate 2. One loop of the park, 3.4 km.' }],
     description: 'An easy festive 3.4 km to kick off the Santa Social.' },
   { id: PLAIN, name: 'Saturday 5K', kind: 'run', date: day(2), price: 0, theme: 'none', cause: null, amenities: [], route_points: [], description: 'The usual.' },
+  { id: FULLID, name: 'Tiny Trail', kind: 'run', date: day(3), price: 300, theme: 'none', cause: null, amenities: [], route_points: [], description: 'Only ten.', capacity: 10, taken: 10 },
 ];
 const saves = []; const extras = []; const regs = {}; const donations = []; const adminDon = [];
 const pub = (e, who) => ({ id: e.id, slug: e.slug || null, name: e.name, kind: e.kind, date: e.date, time: '06:00', venue: 'Codissia Park', map_url: null, poster_url: null, description: e.description,
@@ -29,10 +32,11 @@ const pub = (e, who) => ({ id: e.id, slug: e.slug || null, name: e.name, kind: e
   my_donation: regs[e.id + who]?.donation || 'none', my_donation_inr: regs[e.id + who]?.donation_inr || null,
   ...(regs[e.id + who] ? { signed_up: true, my_status: 'confirmed', my_ticket: 'MT-SANTA1', my_payment: 'none' } : {}),
   is_today: false, is_past: false, ended: false, published: true, signups_open: true, signup_enabled: true, check_in_live: false, can_attend: true,
-  waiver_required: false, waiver_ok: true, signup_fields: [], capacity: null, spots_left: null, signed_up: false, my_status: null, my_answers: {}, my_payment: null,
+  waiver_required: false, waiver_ok: true, signup_fields: [], capacity: e.capacity ?? null, spots_left: e.capacity != null ? Math.max(0, e.capacity - (e.taken || 0)) : null, signed_up: false, my_status: null, my_answers: {}, my_payment: null,
   my_classes: 0, my_discounts: [], my_price: e.price, checked_in: false, class_dates: [], difficulty: null, trek_km: null,
   ...(regs[e.id + who] ? { signed_up: true, my_status: 'confirmed', my_ticket: 'MT-SANTA1', my_payment: 'none' } : { signed_up: false, my_status: null, my_ticket: null, my_payment: null }) });
-const adm = (e) => { const list = Object.entries(regs).filter(([k]) => k.startsWith(e.id)).map(([k, v]) => ({ member_id: 'm-' + k.slice(36), name: 'Asha Kumar', phone: k.slice(36), at: new Date().toISOString(), answers: {}, attended: false, payment: 'none', status: 'confirmed', payment_ref: null, amount: 0, holds: true, ticket: 'MT-SANTA1', test: false, due: 0, discount_pct: 0, discount: null, agreed: true, donation: v.donation, donation_inr: v.donation_inr || null }));
+const adm = (e) => { const pre = e.id === FULLID ? Array.from({ length: 10 }, (_, i) => ({ member_id: 'm-pre' + i, name: 'Runner ' + i, phone: '98000000' + String(i).padStart(2, '0'), at: new Date().toISOString(), answers: {}, attended: false, payment: 'confirmed', status: 'confirmed', payment_ref: 'pay_x', amount: 300, holds: true, ticket: 'MT-X' + i, test: false, due: 300, discount_pct: 0, discount: null, agreed: true, donation: 'none', donation_inr: null })) : [];
+  const list = [...pre, ...Object.entries(regs).filter(([k]) => k.startsWith(e.id)).map(([k, v]) => ({ member_id: 'm-' + k.slice(36), name: 'Asha Kumar', phone: k.slice(36), at: new Date().toISOString(), answers: {}, attended: false, payment: 'none', status: 'confirmed', payment_ref: null, amount: 0, holds: true, ticket: 'MT-SANTA1', test: false, due: 0, discount_pct: 0, discount: null, agreed: true, donation: v.donation, donation_inr: v.donation_inr || null }))];
   const conf = list.filter((x) => x.donation === 'confirmed'), cl = list.filter((x) => x.donation === 'claimed'), pl = list.filter((x) => x.donation === 'pledged');
   const revenue = list.some((x) => x.donation !== 'none') ? { online_amt: 0, online_count: 0, manual_amt: 0, manual_count: 0, pending_amt: 0, pending_count: 0, refund_amt: 0, refund_count: 0, discount_amt: 0, discount_count: 0, donation_amt: conf.reduce((a, x) => a + Number(x.donation_inr || 0), 0), donation_count: conf.length, donation_claimed: cl.length, donation_pledged: pl.length } : null;
   return { ...pub(e, null), check_in_code: 'c', signup_count: list.length, pending_count: 0, test_count: 0, signups: list, attendees: [], revenue }; };
@@ -63,6 +67,7 @@ async function session(fn) {
       case 'run_by_slug': { const ev = events.find((x) => x.slug === body.p_slug); return send(ev ? pub(ev, who) : null); }
       case 'sign_up_for_run': { regs[body.p_id + who] = { donation: 'none' }; return send(pub(e(), who)); }
       case 'set_donation': { donations.push(body.p_state); regs[body.p_id + who].donation = body.p_state; return send(pub(e(), who)); }
+      case 'admin_add_signup': { adds.push(body); const ev = e(); if (body.p_phone === '9999999999') return route.fulfill({ status: 400, headers: cors, json: { code: 'P0001', message: 'name_needed' } }); regs[ev.id + body.p_phone] = { donation: 'none' }; ev.taken = (ev.taken || 0) + 1; return send(adm(ev)); }
       case 'admin_set_donation': { adminDon.push(body); const k = body.p_id + body.p_member.slice(2); regs[k].donation = body.p_state; regs[k].donation_inr = body.p_amount; return send(adm(e())); }
       case 'waiver': return send({ text: 'Be careful.', version: 'v1' });
       case 'admin_list_runs': return send(events.map(adm));
@@ -146,6 +151,29 @@ await session(async (page) => {
   await page.goto(`${BASE}/no-such-event`); await page.waitForSelector('main');
   await page.waitForTimeout(500);
   check('unknown short name says the event is not listed, no crash', (await page.locator('main').innerText()).toLowerCase().includes('no longer listed'));
+});
+
+// 1e. Sold out: member blocked, organiser can still add
+await session(async (page) => {
+  await page.goto(`${BASE}/#/run/${FULLID}`); await page.waitForSelector('.event');
+  check('sold-out event: button disabled and reads "Sold out", notice says Sold out.', (await page.locator('.dock button[disabled]').innerText()).trim().toLowerCase() === 'sold out' && (await page.locator('main').innerText()).includes('Sold out.'));
+});
+await session(async (page, login) => {
+  await login('9876500009');
+  await page.goto(`${BASE}/#/admin/run/${FULLID}`); await page.waitForSelector('.signups');
+  check('admin sees "+ Add someone" with a sold-out note', (await page.locator('.add-signup-row').innerText()).toLowerCase().includes('sold out'));
+  await page.click('.add-signup-row button'); await page.waitForSelector('.add-signup');
+  check('add form: number, name, mark-as-paid for a priced event, button says "Add anyway"', (await page.locator('.add-signup input[aria-label="Mobile number"]').count()) === 1 && (await page.locator('.add-signup input[type=checkbox]').count()) === 1 && (await page.locator('.add-signup button[type=submit]').innerText()).toLowerCase() === 'add anyway');
+  await page.fill('.add-signup input[aria-label="Mobile number"]', '9999999999');
+  await page.click('.add-signup button[type=submit]'); await page.waitForSelector('.add-signup .error');
+  check('unknown number without a name → asks for the name', (await page.locator('.add-signup .error').innerText()).toLowerCase().includes('name'));
+  await page.fill('.add-signup input[aria-label="Mobile number"]', '9876500003');
+  await page.fill('.add-signup input[aria-label="Name"]', 'Kiran');
+  await page.check('.add-signup input[type=checkbox]');
+  await page.click('.add-signup button[type=submit]'); await page.waitForSelector('.add-signup .ok');
+  check('added over capacity, marked paid', adds.at(-1).p_phone === '9876500003' && adds.at(-1).p_name === 'Kiran' && adds.at(-1).p_paid === true && (await page.locator('.add-signup .ok').innerText()).toLowerCase().includes('over capacity'));
+  check('list header now 11 of 10', (await page.locator('#su-title').innerText()).toLowerCase().includes('11 of 10'));
+  await page.screenshot({ path: `${OUT}/santa-6-add-signup.png`, fullPage: false });
 });
 
 // 2. Organiser edits the extras

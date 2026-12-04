@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 const Scanner = lazy(() => import('./Scanner.jsx'));
 import QRCode from 'qrcode';
 import {
-  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, adminSetDonation, uploadPoster, uploadRouteImage, normalisePhone,
+  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, adminSetDonation, adminAddSignup, uploadPoster, uploadRouteImage, normalisePhone,
   adminEndEvent, adminClearTests, adminResetLogin, adminWaiver, adminSetWaiver, adminTierDiscounts, adminSetTierDiscount, adminListBadges, adminSaveBadge, uploadBadgeImage, adminBadgeDetail, adminFindMembers, adminGiveBadge, adminTakeBadge, signedFileUrls, adminScanTicket, readScan,
   checkinLink, messageFor, runDate, runTime, fmtTime, parseTime, pace,
 } from './api.js';
@@ -1440,6 +1440,7 @@ function Signups({ run, onChange }) {
       <h2 className="section-title" id="su-title">
         Signed up · {confirmedN}{run.capacity != null ? ` of ${run.capacity}` : ''}{pendingN ? ` · ${pendingN} pending` : ''}
       </h2>
+      {!run.ended && <AddSignup run={run} onChange={onChange} />}
       {paid && online && list.length > 0 && (
         <p className="hint">{rupees(run.price)} each · {list.filter((p) => p.status === 'confirmed').length} paid{run.pay_at_venue ? ` · ${list.filter((p) => p.payment === 'venue').length} paying at the venue` : ''}. Spots are booked only once paid{run.pay_at_venue ? ' or marked pay-at-venue' : ''}.</p>
       )}
@@ -1921,4 +1922,58 @@ function CopyLink({ url }) {
     catch { window.prompt('Copy this link', url); }
   };
   return <button type="button" className="link inline" onClick={copy}>{done ? 'Copied' : 'Copy'}</button>;
+}
+
+
+// ---------- Organiser adds someone to the list (works past capacity and after sign-ups close) ----------
+function AddSignup({ run, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const full = run.capacity != null && run.spots_left <= 0;
+  const priced = run.price > 0;
+  async function add(e) {
+    e.preventDefault(); setBusy(true); setErr(''); setOk('');
+    try {
+      const before = (run.signups || []).length;
+      const r = await adminAddSignup(run.id, phone, name, priced && paid);
+      onChange(r);
+      const added = (r.signups || []).length > before;
+      setOk(added ? `Added${full ? ' — over capacity, on your say-so' : ''}.` : 'Already on the list.');
+      setPhone(''); setName(''); setPaid(false);
+    } catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
+  }
+  if (!open) {
+    return (
+      <p className="add-signup-row">
+        <button type="button" className="link inline" onClick={() => setOpen(true)}>+ Add someone to the list</button>
+        {full && <span className="muted small"> · sold out — you can still add people here</span>}
+      </p>
+    );
+  }
+  return (
+    <form className="add-signup" onSubmit={add}>
+      <div className="two">
+        <input className="input" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+ ]/g, '').slice(0, 14))} placeholder="Mobile number" aria-label="Mobile number" required />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (if new to the Tribe)" aria-label="Name" />
+      </div>
+      {priced && (
+        <label className="agree-row">
+          <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+          <span>Mark as paid ({rupees(run.price)}){!paid && ' — otherwise they go in as pending'}</span>
+        </label>
+      )}
+      <div className="row-actions">
+        <button className="btn small" type="submit" disabled={busy || phone.replace(/\D/g, '').length < 10}>{busy ? 'Adding…' : full ? 'Add anyway' : 'Add'}</button>
+        <button type="button" className="link" onClick={() => { setOpen(false); setErr(''); setOk(''); }}>Close</button>
+      </div>
+      <p className="hint">{full ? 'This event is sold out; adding here goes over the limit.' : 'Skips the form and sign-up rules. The person gets a ticket like anyone else.'}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {ok && <p className="ok" role="status">{ok}</p>}
+    </form>
+  );
 }
