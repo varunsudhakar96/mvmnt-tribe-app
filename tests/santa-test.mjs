@@ -160,7 +160,17 @@ await session(async (page) => {
 });
 await session(async (page, login) => {
   await login('9876500009');
-  await page.goto(`${BASE}/#/admin/run/${FULLID}`); await page.waitForSelector('.signups');
+  await page.goto(`${BASE}/#/admin/run/${FULLID}`); await page.waitForSelector('.atabs');
+  check('sticky tab bar: Edit · Sign-ups · 10 · Check-in · More, Edit selected, sign-up list hidden', (await page.locator('.atab').allInnerTexts()).join('|').toLowerCase().includes('sign-ups · 10') && (await page.locator('.atab.on').innerText()).toLowerCase() === 'edit' && (await page.locator('.signups').count()) === 0 && (await page.locator('.atabs').evaluate((el) => getComputedStyle(el).position)) === 'sticky');
+  check('jump bar in Edit lists the form sections', (await page.locator('.jumpbar .jump').allInnerTexts()).join(',') === 'Basics,Route,Included,Look,Form,Check-in,Payment,Visibility');
+  await page.click('.jumpbar .jump:has-text("Payment")'); await page.waitForTimeout(1200);
+  check('tapping Payment scrolls the form there, under the sticky bars', (await page.evaluate(() => document.getElementById('pay-h').getBoundingClientRect().top)) < 200);
+  await page.screenshot({ path: `${OUT}/santa-7-tabs.png`, fullPage: false });
+  await page.click('.atab:has-text("Sign-ups")'); await page.waitForSelector('.signups');
+  check('Sign-ups tab shows the list and hides the form', (await page.locator('form.stack[hidden]').count()) === 1 && (await page.locator('.su-list').count()) === 1);
+  await page.click('.atab:has-text("More")'); await page.waitForSelector('.end-zone');
+  check('More tab holds End and Delete', (await page.locator('.end-zone').count()) === 1 && (await page.locator('.danger-zone').count()) === 1);
+  await page.click('.atab:has-text("Sign-ups")'); await page.waitForSelector('.signups');
   check('admin sees "+ Add someone" with a sold-out note', (await page.locator('.add-signup-row').innerText()).toLowerCase().includes('sold out'));
   await page.click('.add-signup-row button'); await page.waitForSelector('.add-signup');
   check('add form: number, name, mark-as-paid for a priced event, button says "Add anyway"', (await page.locator('.add-signup input[aria-label="Mobile number"]').count()) === 1 && (await page.locator('.add-signup input[type=checkbox]').count()) === 1 && (await page.locator('.add-signup button[type=submit]').innerText()).toLowerCase() === 'add anyway');
@@ -207,7 +217,7 @@ await session(async (page, login) => {
   check('main save still went through first, with the UPI ID', saves.length === 1 && saves[0].id === PLAIN && saves[0].upi_id === 'mvmnt@upi');
 
   // donations in the Santa Run sign-up list
-  await page.goto(`${BASE}/#/admin/run/${SANTA}`); await page.waitForSelector('.su-list');
+  await page.goto(`${BASE}/#/admin/run/${SANTA}`); await page.waitForSelector('.atabs'); await page.click('.atab:has-text("Sign-ups")'); await page.waitForSelector('.su-list');
   const chips = await page.locator('.don-row .pay-chip').allInnerTexts();
   check('sign-up list: Asha says she donated; the member who tapped Maybe later has no donation chip', chips.length === 1 && chips[0].includes('Says donated'));
   const rev = (await page.locator('.revenue').innerText()).toLowerCase();

@@ -523,6 +523,15 @@ export function AdminRunEdit({ id }) {
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const donationMode = !!(form?.cause || '').trim() && !(Number(form?.price) > 0);
+  // Sticky tabs on an existing event: Edit · Sign-ups · Check-in · More. Remembered per event for the session.
+  const TAB_KEY = `mt.admin.tab.${id}`;
+  const [tab, setTabState] = useState(() => { try { return sessionStorage.getItem(TAB_KEY) || 'edit'; } catch { return 'edit'; } });
+  const setTab = (t) => { setTabState(t); try { sessionStorage.setItem(TAB_KEY, t); } catch { /* fine */ } window.scrollTo({ top: 0 }); };
+  const isProgramForm = form?.kind === 'program';
+  const jumps = form ? [
+    ['basics-h', 'Basics'], ...(!isProgramForm ? [['route-h', 'Route']] : []), ['amen-h', 'Included'], ['look-h', 'Look'],
+    ...(isProgramForm ? [['prog-h', 'Program']] : []), ['b-title', 'Form'], ['ci-h', 'Check-in'], ['pay-h', 'Payment'], ['vis-h', 'Visibility'],
+  ] : [];
 
   async function pickPoster(e) {
     const file = e.target.files?.[0];
@@ -597,16 +606,25 @@ export function AdminRunEdit({ id }) {
     );
   }
 
+  const todayLive = saved && !saved.ended && (saved.kind === 'program' ? saved.class_today : saved.is_today);
   return (
-    <main className="shell">
+    <main className="shell admin-event">
       <AdminBar back="admin" label="‹ Events" />
-      <form className="stack" onSubmit={save} noValidate>
-        <div className="title-row">
+      {!isNew && saved && (
+        <nav className="atabs" role="tablist" aria-label="Event sections">
+          {[['edit', 'Edit'], ['signups', `Sign-ups${saved.signup_count ? ` · ${saved.signup_count}` : ''}`], ['checkin', `Check-in${(saved.attendees || []).length ? ` · ${(saved.attendees || []).length}` : ''}`], ['more', 'More']].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`atab${tab === k ? ' on' : ''}${k === 'checkin' && todayLive ? ' live' : ''}`} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </nav>
+      )}
+      <form className="stack" onSubmit={save} noValidate hidden={!isNew && tab !== 'edit'}>
+        {!isNew && <JumpBar items={jumps} />}
+        <div className="title-row" id="basics-h">
           <h1 className="display">{isNew ? `New ${noun}` : `Edit ${noun}`}</h1>
           {!isNew && saved && <ShareButton run={saved} />}
         </div>
         {!isNew && saved && !saved.ended && (saved.kind === 'program' ? saved.class_today : saved.is_today) && (
-          <a className="jump-today" href="#att-title" onClick={(e) => { e.preventDefault(); document.getElementById('att-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+          <a className="jump-today" href="#att-title" onClick={(e) => { e.preventDefault(); setTab('checkin'); }}>
             <strong>{saved.kind === 'program' ? 'Class today' : 'Today'}</strong> · {(saved.signups || []).length} signed up, {(saved.attendees || []).filter((x) => x.date === (saved.kind === 'program' ? new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) : saved.date)).length} checked in · Jump to check-in ↓
           </a>
         )}
@@ -746,7 +764,7 @@ export function AdminRunEdit({ id }) {
 
         <SignupBuilder form={form} setForm={setForm} hasSignups={(saved?.signup_count || 0) > 0} />
 
-        <fieldset className="field type-pick">
+        <fieldset className="field type-pick" id="ci-h">
           <legend className="label">How do people check in?</legend>
           <div className="seg three-seg checkin-seg" role="radiogroup">
             {CHECKIN.map(([v, l]) => (
@@ -888,18 +906,18 @@ export function AdminRunEdit({ id }) {
         )}
       </form>
 
-      {!isNew && saved && <Attendance run={saved} onChange={setSaved} />}
-      {!isNew && saved && <Signups run={saved} onChange={setSaved} />}
-      {!isNew && saved && !saved.ended && saved.checkin_mode !== 'venue_qr' && (
+      {!isNew && saved && tab === 'checkin' && <Attendance run={saved} onChange={setSaved} />}
+      {!isNew && saved && tab === 'signups' && <Signups run={saved} onChange={setSaved} />}
+      {!isNew && saved && tab === 'checkin' && !saved.ended && saved.checkin_mode !== 'venue_qr' && (
         <section className="qr-card" aria-labelledby="scan-h">
           <h2 className="section-title" id="scan-h">Scan tickets</h2>
           <p className="muted">At the door, point your camera at each person's ticket QR. It checks them in and tells you if money is due.</p>
           <a className="btn" href={href(`admin/scan?e=${saved.id}`)}>Scan tickets</a>
         </section>
       )}
-      {!isNew && saved && !saved.ended && saved.checkin_mode !== 'ticket' && <VenueQr run={saved} onChange={setSaved} />}
+      {!isNew && saved && tab === 'checkin' && !saved.ended && saved.checkin_mode !== 'ticket' && <VenueQr run={saved} onChange={setSaved} />}
 
-      {!isNew && saved && (
+      {!isNew && saved && tab === 'more' && (
         <section className="end-zone" aria-labelledby="end-h">
           <h2 className="section-title" id="end-h">{saved.ended ? 'Ended' : `End this ${noun}`}</h2>
           {saved.ended ? (
@@ -922,7 +940,7 @@ export function AdminRunEdit({ id }) {
         </section>
       )}
 
-      {!isNew && (
+      {!isNew && tab === 'more' && (
         <section className="danger-zone">
           {!confirmDelete ? (
             <button className="link" onClick={() => setConfirmDelete(true)}>Delete this {noun}</button>
@@ -1975,5 +1993,35 @@ function AddSignup({ run, onChange }) {
       {err && <p className="error" role="alert">{err}</p>}
       {ok && <p className="ok" role="status">{ok}</p>}
     </form>
+  );
+}
+
+
+// Jump bar inside the Edit tab: chips that scroll to each part of the long form; the current one is highlighted.
+function JumpBar({ items }) {
+  const [active, setActive] = useState(items[0]?.[0]);
+  useEffect(() => {
+    const els = items.map(([id]) => document.getElementById(id)).filter(Boolean);
+    if (!els.length || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (vis[0]) setActive(vis[0].target.id);
+    }, { rootMargin: '-120px 0px -60% 0px', threshold: 0 });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [items]);
+  const jump = (id) => (e) => {
+    e.preventDefault();
+    const el = document.getElementById(id);
+    if (!el) return;
+    const y = el.getBoundingClientRect().top + window.scrollY - 112;
+    window.scrollTo({ top: y, behavior: 'smooth' });
+    setActive(id);
+  };
+  useEffect(() => { document.querySelector('.jumpbar .jump.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [active]);
+  return (
+    <nav className="jumpbar" aria-label="Jump to section">
+      {items.map(([id, label]) => <a key={id} href={`#${id}`} className={`jump${active === id ? ' on' : ''}`} onClick={jump(id)}>{label}</a>)}
+    </nav>
   );
 }

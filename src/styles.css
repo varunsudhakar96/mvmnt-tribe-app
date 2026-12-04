@@ -1137,3 +1137,15 @@ html[data-theme="christmas"] .event .muted, html[data-theme="christmas"] .event-
 .add-signup .row-actions { display: flex; align-items: center; gap: 14px; }
 .add-signup .ok { color: var(--ok); font-weight: 600; margin: 0; }
 .btn.small { height: 44px; font-size: 16px; padding: 0 18px; width: auto; }
+
+/* ---- Admin event page: sticky tabs + jump bar ---- */
+.admin-event .topbar { margin-bottom: 12px; }
+.atabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 4px; padding: 8px 0; margin: 0 0 14px; background: var(--bg); border-bottom: 1.5px solid var(--line); }
+.atab { flex: 1; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; white-space: nowrap; padding: 0 6px; }
+.atab.on { background: var(--ink); color: var(--bg); }
+.atab.live:not(.on)::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-left: 6px; vertical-align: middle; }
+.jumpbar { position: sticky; top: 57px; z-index: 19; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px 0 10px; margin: -14px 0 6px; background: var(--bg); -webkit-overflow-scrolling: touch; }
+.jumpbar::-webkit-scrollbar { display: none; }
+.jump { flex: none; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.jump.on { border-color: var(--ink); color: var(--ink); background: var(--panel, #f4f4f4); }
+form[hidden] { display: none; }
