@@ -84,7 +84,7 @@ const MESSAGES = {
   answer_too_long: 'One of your answers is too long.',
   answer_not_number: 'Enter a number where it asks for one.',
   answer_bad_choice: 'Pick one of the options given.',
-  run_full: 'This run is full.',
+  run_full: 'Sold out — all spots are taken.',
   bad_upi: 'That UPI ID looks wrong. It should look like name@okhdfc.',
   bad_distance: 'Enter a distance between 0.5 and 60 km.',
   name_needed: "That number isn't in the Tribe yet. Add their name too.",

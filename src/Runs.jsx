@@ -283,7 +283,7 @@ export function RunPage({ id: idProp, slug, profile }) {
               <p className="spots">{rupees(run.price)}{online(run) ? (run.pay_at_venue ? ' · pay in the app or at the venue' : ' · pay in the app to book') : ' · pay after you sign up'}</p>
             )}
             {!run.is_past && run.signup_enabled && run.capacity != null && !holding(run) && run.spots_left <= 3 && (
-              <p className={`spots${run.spots_left > 0 ? ' few-left' : ''}`}>{run.spots_left > 1 ? `Only ${run.spots_left} spots left` : run.spots_left === 1 ? 'Last spot left' : 'This one is full.'}</p>
+              <p className={`spots${run.spots_left > 0 ? ' few-left' : ''}`}>{run.spots_left > 1 ? `Only ${run.spots_left} spots left` : run.spots_left === 1 ? 'Last spot left' : 'Sold out.'}</p>
             )}
             {run.kind === 'trek' && trekInfo(run) && <p className="spots"><span className={`diff-tag diff-${run.difficulty || 'none'}`}>{trekInfo(run)}</span></p>}
             {run.is_past && <p className="note">This {noun(run)} has {run.ended ? 'ended' : 'finished'}.</p>}
@@ -456,7 +456,7 @@ function RunActions({ run, loggedIn }) {
           </div>
         )}
         {canSignup && (full
-          ? <button className="btn" disabled>Full</button>
+          ? <button className="btn" disabled>Sold out</button>
           : run.donation_on && !attendLive
             ? (
               <div className="cause-cta">
