@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, parseTime, pace, setPb5k, myToolResults } from './api.js';
+import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, pace, setPb5k, setBio, myToolResults } from './api.js';
 import { tool as toolFor } from './tools/index.jsx';
 import { useRoute, href } from './router.js';
 import Wordmark from './Wordmark.jsx';
@@ -99,9 +99,15 @@ export default function Home() {
     <main className="shell">
       <header className="topbar">
         <a className="link back" href={href('')}>‹ Home</a>
-        <span className="top-actions">
-          {profile?.is_admin && <a className="link" href={href('admin')}>Admin</a>}
-          <button className="link" onClick={logOut}>Log out</button>
+        <span className="top-actions icons">
+          {profile?.is_admin && (
+            <a className="icon-btn" href={href('admin')} aria-label="Admin" title="Admin">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.1 8 9 4.6-.9 8-4.6 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>
+            </a>
+          )}
+          <button type="button" className="icon-btn" onClick={logOut} aria-label="Log out" title="Log out">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" /><path d="M14 8l4 4-4 4" /><path d="M9 12h9" /></svg>
+          </button>
         </span>
       </header>
 
@@ -137,43 +143,73 @@ function ProfileHead({ p, onChange }) {
   }
   const [sheet, setSheet] = useState(false);
   const badgeCount = TIERS.filter((t) => Number(p.total_km || 0) >= t.km).length + (p.badges?.length || 0);
+  const sub = [p.badge ? title(p.badge) : null, `${km(p.total_km || 0)} km`, p.rank ? `#${p.rank} of ${p.runners}` : null].filter(Boolean).join(' · ');
   return (
-    <div className="profile-head">
-      <label className="avatar-edit" aria-label="Change profile photo">
-        <Avatar name={p.name} url={p.avatar_url} size={72} />
-        <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
-        <span className="avatar-pen">{busy ? '…' : p.avatar_url ? 'Change' : 'Add photo'}</span>
-      </label>
-      <button type="button" className={`badges-chip${badgeCount ? '' : ' empty'}`} onClick={() => setSheet(true)}>
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6" /><path d="M8.5 14.5 7 22l5-3 5 3-1.5-7.5" /></svg>
-        {badgeCount ? `${badgeCount} badge${badgeCount === 1 ? '' : 's'}` : 'My badges'}
-      </button>
+    <section className="me-head" aria-label="Your profile">
+      <div className="me-top">
+        <label className={`avatar-edit${busy ? ' busy' : ''}`} aria-label={p.avatar_url ? 'Change profile photo' : 'Add a profile photo'}>
+          <Avatar name={p.name} url={p.avatar_url} size={96} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+          <span className="avatar-pen-ic" aria-hidden="true">
+            {busy ? <span className="dotdot">…</span> : (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+            )}
+          </span>
+        </label>
+        <div className="me-id">
+          <h1 className="me-name">{p.name}</h1>
+          <p className="me-sub">{sub}</p>
+          <button type="button" className={`badges-chip${badgeCount ? '' : ' empty'}`} onClick={() => setSheet(true)}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6" /><path d="M8.5 14.5 7 22l5-3 5 3-1.5-7.5" /></svg>
+            {badgeCount ? `${badgeCount} badge${badgeCount === 1 ? '' : 's'}` : 'My badges'}
+          </button>
+        </div>
+      </div>
+      <Bio p={p} onChange={onChange} />
       {err && <p className="error small" role="alert">{err}</p>}
       {sheet && <BadgeSheet p={p} onClose={() => setSheet(false)} />}
-    </div>
+    </section>
   );
 }
 
-function NotAllowed() {
-  return (
-    <main className="shell">
-      <header className="topbar"><a className="link back" href={href('')}>‹ Home</a></header>
-      <p className="muted">{messageFor('not_admin')}</p>
-    </main>
-  );
+// A line about you, under your name. Optional, 160 characters.
+function Bio({ p, onChange }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(p.bio || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { if (!edit) setV(p.bio || ''); }, [p.bio, edit]);
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await setBio(v); setEdit(false); await onChange(); } catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
+  }
+  if (edit) {
+    return (
+      <form className="bio-form" onSubmit={save} noValidate>
+        <textarea className="input" rows={2} maxLength={160} value={v} placeholder="A line about you. Why you run, what you're training for…" aria-label="Your bio" autoFocus onChange={(e) => setV(e.target.value)} />
+        <div className="row-actions">
+          <button className="btn small-btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="link small" onClick={() => setEdit(false)}>Cancel</button>
+          <span className="muted small bio-count">{160 - v.length}</span>
+        </div>
+        {err && <p className="error small" role="alert">{err}</p>}
+      </form>
+    );
+  }
+  return p.bio
+    ? <p className="me-bio">{p.bio} <button type="button" className="link inline small bio-edit" onClick={() => setEdit(true)} aria-label="Edit bio">Edit</button></p>
+    : <button type="button" className="link inline bio-add" onClick={() => setEdit(true)}>+ Add a bio</button>;
 }
 
-const TAB_KEY = 'mt.profile.tab';
 function Dashboard({ p, reload }) {
   const [tab, setTab] = useState(() => { try { return ['runs', 'events', 'programs'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'runs'; } catch { return 'runs'; } });
   const pick = (k) => { setTab(k); try { localStorage.setItem(TAB_KEY, k); } catch { /* fine */ } };
   const [pbEdit, setPbEdit] = useState(false);
+  const [show, setShow] = useState(null);
   const total = Number(p.total_km ?? 0);
   const prev = [...TIERS].reverse().find((t) => total >= t.km)?.km ?? 0;
   const next = p.next_badge_km ?? null;
   const progress = next ? Math.min(100, Math.max(0, ((total - prev) / (next - prev)) * 100)) : 100;
-  const firstName = (p.name || '').split(' ')[0];
-
   const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
   return (
     <div className="dash">
@@ -207,11 +243,37 @@ function Dashboard({ p, reload }) {
         </section>
       )}
 
-      <section aria-labelledby="hello" className="hello">
-        <p className="eyebrow" id="hello">Hi, {firstName}</p>
-      </section>
-
       <HomeScreenNudge />
+
+      <ul className="glance" aria-label="At a glance">
+        <li><span className="glance-k">Distance</span><span className="glance-v">{km(total)}<small> km</small></span></li>
+        <li><span className="glance-k">Runs</span><span className="glance-v">{p.total_runs ?? 0}</span></li>
+        <li><span className="glance-k">Rank</span><span className="glance-v">{p.rank ? <a className="rank-link" href={href('leaderboard')}>#{p.rank}<small> of {p.runners}</small></a> : '—'}</span></li>
+        <li>
+          <span className="glance-k">5K PB</span>
+          <span className="glance-v tabular">{p.pb_5k?.sec ? fmtTime(p.pb_5k.sec) : <button type="button" className="link inline" onClick={() => { pick('runs'); setPbEdit(true); }}>Add</button>}</span>
+        </li>
+      </ul>
+
+      <section className="badge-card" aria-label="Your badge">
+        <Badge tier={p.badge} />
+        <div className="badge-copy">
+          <p className="badge-name">{p.badge ? title(p.badge) : 'No badge yet'}</p>
+          {next ? (
+            <>
+              <p className="muted">
+                <strong>{km(next - total)} km</strong> to {title(p.next_badge)}
+              </p>
+              <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+                   aria-valuenow={Math.round(progress)} aria-label={`Progress to ${title(p.next_badge)}`}>
+                <span style={{ width: `${progress}%` }} />
+              </div>
+            </>
+          ) : (
+            <p className="muted">Every milestone earned.</p>
+          )}
+        </div>
+      </section>
 
       <nav className="ptabs" role="tablist" aria-label="Your activity">
         {[['runs', 'Runs', p.total_runs ?? 0], ['events', 'Events', p.events_count ?? 0], ['programs', 'Programs', p.programs_count ?? 0]].map(([k, label, n]) => (
@@ -223,37 +285,6 @@ function Dashboard({ p, reload }) {
 
       {tab === 'runs' && (
         <div className="tabpanel" role="tabpanel">
-          <section aria-label="Your running">
-            <p className="hero-km">
-              {km(total)}<span>km</span>
-            </p>
-            <dl className="stats">
-              <div><dt>Runs</dt><dd>{p.total_runs ?? 0}</dd></div>
-              <div><dt>Rank</dt><dd>{p.rank ? <a className="rank-link" href={href('leaderboard')}>#{p.rank}<small> of {p.runners}</small></a> : '—'}</dd></div>
-              <div><dt>5K PB</dt><dd>{p.pb_5k?.sec ? <span className="tabular">{fmtTime(p.pb_5k.sec)}</span> : <button type="button" className="link inline" onClick={() => setPbEdit(true)}>Add</button>}</dd></div>
-            </dl>
-          </section>
-
-          <section className="badge-card" aria-label="Your badge">
-            <Badge tier={p.badge} />
-            <div className="badge-copy">
-              <p className="badge-name">{p.badge ? title(p.badge) : 'No badge yet'}</p>
-              {next ? (
-                <>
-                  <p className="muted">
-                    <strong>{km(next - total)} km</strong> to {title(p.next_badge)}
-                  </p>
-                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                       aria-valuenow={Math.round(progress)} aria-label={`Progress to ${title(p.next_badge)}`}>
-                    <span style={{ width: `${progress}%` }} />
-                  </div>
-                </>
-              ) : (
-                <p className="muted">Every milestone earned.</p>
-              )}
-            </div>
-          </section>
-
           <FiveK p={p} onChange={reload} editing={pbEdit} setEditing={setPbEdit} />
           <ToolStats />
 
@@ -292,7 +323,9 @@ function Dashboard({ p, reload }) {
               <ul className="badge-grid">
                 {p.badges.map((b, i) => (
                   <li key={`${b.name}-${i}`}>
-                    <BadgeImg badge={b} size={84} />
+                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
+                      <BadgeImg badge={b} size={84} />
+                    </button>
                     <span className="badge-grid-name">{b.name}</span>
                     <span className="muted small">{shortDate(b.on)}</span>
                   </li>
@@ -318,6 +351,7 @@ function Dashboard({ p, reload }) {
       )}
 
       <p className="footnote">Runs logged with the QR count straight away.</p>
+      {show && <BadgeShow item={show} onClose={() => setShow(null)} />}
     </div>
   );
 }
@@ -353,15 +387,14 @@ function AttendedList({ items, kind, empty }) {
 // ---------- 5K PB ----------
 function FiveK({ p, onChange, editing, setEditing }) {
   const edit = editing; const setEdit = setEditing;
-  const [t, setT] = useState(p.pb_5k_self ? fmtTime(p.pb_5k_self.sec) : '');
+  const [sec, setSec] = useState(p.pb_5k_self?.sec || 30 * 60);
   const [on, setOn] = useState(p.pb_5k_self?.on || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pb = p.pb_5k;
   async function save(e) {
     e.preventDefault();
-    const sec = parseTime(t);
-    if (Number.isNaN(sec) || (sec !== null && (sec < 600 || sec > 7200))) { setError(messageFor('bad_time')); return; }
+    if (sec < 600 || sec > 7200) { setError(messageFor('bad_time')); return; }
     setBusy(true); setError('');
     try { await setPb5k(sec, on || null); setEdit(false); onChange?.(); }
     catch (err) { setError(messageFor(err.code)); } finally { setBusy(false); }
@@ -391,11 +424,13 @@ function FiveK({ p, onChange, editing, setEditing }) {
           )}
           {edit && (
             <form className="fivek-form" onSubmit={save} noValidate>
-              <input className="input" inputMode="numeric" placeholder="26:40" value={t} aria-label="Your 5K time" onChange={(e) => setT(e.target.value.replace(/[^0-9:]/g, '').slice(0, 8))} autoFocus />
-              <input className="input" type="date" value={on} aria-label="When" onChange={(e) => setOn(e.target.value)} />
+              <DurationPicker sec={sec} onChange={setSec} />
+              <label className="field"><span className="muted small">When</span>
+                <input className="input" type="date" value={on} aria-label="When" onChange={(e) => setOn(e.target.value)} />
+              </label>
               <div className="row-actions">
                 <button className="btn small-btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-                {p.pb_5k_self && <button type="button" className="link small" onClick={() => { setT(''); setOn(''); setPb5k(null).then(() => { setEdit(false); onChange?.(); }); }}>Remove</button>}
+                {p.pb_5k_self && <button type="button" className="link small" onClick={() => { setPb5k(null).then(() => { setEdit(false); onChange?.(); }); }}>Remove</button>}
                 <button type="button" className="link small" onClick={() => setEdit(false)}>Cancel</button>
               </div>
               <p className="hint">Times logged at a personal-best run count automatically; this is for a time you ran elsewhere. The faster of the two is your PB.</p>
@@ -405,6 +440,24 @@ function FiveK({ p, onChange, editing, setEditing }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Hours · minutes · seconds as three native pickers — the phone's own wheel on iOS, its list on Android.
+// No typing, no colon, nothing to get wrong.
+function DurationPicker({ sec, onChange }) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const set = (hh, mm, ss) => onChange(hh * 3600 + mm * 60 + ss);
+  const two = (n) => String(n).padStart(2, '0');
+  const opts = (n, pad) => Array.from({ length: n }, (_, i) => <option key={i} value={i}>{pad ? two(i) : i}</option>);
+  return (
+    <div className="dur-pick" role="group" aria-label="Your 5K time">
+      <label><select value={h} onChange={(e) => set(Number(e.target.value), m, s)} aria-label="Hours">{opts(3)}</select><span>hr</span></label>
+      <span className="dur-colon" aria-hidden="true">:</span>
+      <label><select value={m} onChange={(e) => set(h, Number(e.target.value), s)} aria-label="Minutes">{opts(60, true)}</select><span>min</span></label>
+      <span className="dur-colon" aria-hidden="true">:</span>
+      <label><select value={s} onChange={(e) => set(h, m, Number(e.target.value))} aria-label="Seconds">{opts(60, true)}</select><span>sec</span></label>
+    </div>
   );
 }
 
@@ -482,6 +535,7 @@ function BadgeSheet({ p, onClose }) {
   };
   const earnedTiers = TIERS.filter((t) => total >= t.km).length;
   const programs = p.badges || [];
+  const [show, setShow] = useState(null);
   return (
     <div className="sheet-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className="sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby="sheet-h">
@@ -498,7 +552,9 @@ function BadgeSheet({ p, onClose }) {
               const got = total >= t.km;
               return (
                 <li key={t.badge} className={got ? 'got' : 'locked'}>
-                  <Badge tier={got ? t.badge : null} size={92} />
+                  {got
+                    ? <button type="button" className="badge-tap" onClick={() => setShow({ tier: t.badge, name: title(t.badge), sub: `${t.km} km with the Tribe` })} aria-label={`Show ${title(t.badge)}`}><Badge tier={t.badge} size={92} /></button>
+                    : <Badge tier={null} size={92} />}
                   <span className="sheet-tier-name">{title(t.badge)}</span>
                   <span className="muted small">{got ? `${t.km} km · earned` : `${km(t.km - total)} km to go`}</span>
                 </li>
@@ -512,7 +568,9 @@ function BadgeSheet({ p, onClose }) {
               <ul className="sheet-badges">
                 {programs.map((b, i) => (
                   <li key={`${b.name}-${i}`}>
-                    <BadgeImg badge={b} size={128} />
+                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
+                      <BadgeImg badge={b} size={128} />
+                    </button>
                     <span className="sheet-badge-name">{b.name}</span>
                     <span className="muted small">{shortDate(b.on)}{b.from ? ` · ${b.from}` : ''}</span>
                     {b.discount_pct > 0 && <span className="sheet-perk">{b.discount_pct}% off paid events</span>}
@@ -522,6 +580,37 @@ function BadgeSheet({ p, onClose }) {
             )}
         </div>
       </section>
+      {show && <BadgeShow item={show} onClose={() => setShow(null)} />}
+    </div>
+  );
+}
+
+// ---------- Full-screen badge preview with a shine sweep ----------
+// item: { tier, name, sub } for a distance medal, or { badge, sub } for a program/event badge (its PNG).
+function BadgeShow({ item, onClose }) {
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [onClose]);
+  const isImg = Boolean(item.badge);
+  const src = item.badge?.image_url;
+  const name = isImg ? item.badge.name : item.name;
+  return (
+    <div className="show-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true" aria-label={name}>
+      <div className="show-card">
+        <div className={`shine-wrap ${isImg && src ? 'img' : 'tier'}`} style={isImg && src ? { '--img': `url("${src}")` } : undefined}>
+          {isImg
+            ? (src ? <img className="show-img" src={src} alt={name} /> : <BadgeImg badge={item.badge} size={220} />)
+            : <Badge tier={item.tier} size={220} />}
+          <span className="shine" aria-hidden="true" />
+          <span className="shine two" aria-hidden="true" />
+        </div>
+        <h2 className="show-name">{name}</h2>
+        {item.sub && <p className="show-sub">{item.sub}</p>}
+        {item.badge?.discount_pct > 0 && <p className="show-sub">{item.badge.discount_pct}% off paid events</p>}
+        <button type="button" className="btn show-close" onClick={onClose}>Close</button>
+      </div>
     </div>
   );
 }

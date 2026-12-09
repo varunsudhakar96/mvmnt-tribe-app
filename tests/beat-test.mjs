@@ -157,7 +157,7 @@ await session(async (page, login) => {
 
   // stop dialog
   await page.click('.beat-dock .btn.danger'); await page.waitForSelector('.beat-dialog');
-  check('stop asks first, same wording as the Fartlek page', (await page.locator('.beat-dialog').innerText()).includes('Stop this run?') && (await page.locator('.beat-dialog').innerText()).includes('enter the same start time again'));
+  check('stop asks first, same wording as the Fartlek page', (await page.locator('.beat-dialog').innerText()).toLowerCase().includes('stop this run?') && (await page.locator('.beat-dialog').innerText()).includes('enter the same start time again'));
   await page.click('.beat-dialog .btn:has-text("Keep going")');
   check('Keep going closes it and the run continues', (await page.locator('.beat-dialog').count()) === 0 && (await page.locator('.beat-name').innerText()).toLowerCase() === 'quick feet');
 

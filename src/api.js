@@ -98,7 +98,8 @@ const MESSAGES = {
   program_not_joined: "Check-in is only for people who signed up for this program.",
   not_class_day: "There's no class today, so there's nothing to check in to.",
   bad_class_date: "That date isn't one of this program's class days.",
-  bad_time: 'That time doesn\'t look right. Use minutes:seconds, like 28:30.',
+  bad_time: 'A 5K time should be between 10 minutes and 2 hours.',
+  bio_too_long: 'Keep your bio under 160 characters.',
   bad_date: 'That date is in the future.',
   waiver_required: 'Please read the participation terms and tick to agree before continuing.',
   waiver_changed: 'The participation terms were just updated. Please read the new version and agree again.',
@@ -320,6 +321,7 @@ export const donor = (run) => run?.my_donation === 'claimed' || run?.my_donation
 export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree, p_time_sec: timeSec ?? null });
 // Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.
 export const setPb5k = (sec, on = null) => rpc('set_pb_5k', { p_time_sec: sec, p_on: on });
+export const setBio = (bio) => rpc('set_bio', { p_bio: bio });
 // "27:45" / "1:02:10" <-> seconds. parseTime returns null for blank and NaN for junk.
 export const fmtTime = (sec) => { const s = Math.round(Number(sec) || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
