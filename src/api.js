@@ -100,6 +100,7 @@ const MESSAGES = {
   bad_class_date: "That date isn't one of this program's class days.",
   bad_time: 'A 5K time should be between 10 minutes and 2 hours.',
   bio_too_long: 'Keep your bio under 160 characters.',
+  badge_desc_too_long: 'Keep the description under 280 characters.',
   bad_date: 'That date is in the future.',
   waiver_required: 'Please read the participation terms and tick to agree before continuing.',
   waiver_changed: 'The participation terms were just updated. Please read the new version and agree again.',

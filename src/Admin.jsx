@@ -318,6 +318,7 @@ export function AdminBadgeDetail({ id }) {
           <p className="hint">Given automatically for finishing: {badge.programs.map((p) => `${p.name}${p.classes ? ` (${p.classes} classes)` : ''}`).join(', ')}.</p>
         )}
 
+        <BadgeDescription badge={badge} onChange={setBadge} />
         <BadgeDiscount badge={badge} onChange={setBadge} />
 
         <section className="builder" aria-labelledby="give-h">
@@ -1723,6 +1724,32 @@ function TierDiscounts() {
           })}
         </ul>
       )}
+      {notice && !error && <p className="saved" role="status">{notice}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function BadgeDescription({ badge, onChange }) {
+  const [v, setV] = useState(badge.description || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const dirty = v.trim() !== (badge.description || '');
+  async function save() {
+    setBusy(true); setError(''); setNotice('');
+    try { onChange(await adminSaveBadge({ id: badge.id, description: v.trim() })); setNotice('Saved.'); }
+    catch (e) { setError(messageFor(e.code)); } finally { setBusy(false); }
+  }
+  return (
+    <section className="builder" aria-labelledby="bdesc-h">
+      <h2 className="section-title" id="bdesc-h">Description</h2>
+      <p className="muted">What this badge stands for. Members see it when they open the badge, and it goes on the card they share.</p>
+      <textarea className="input" rows={3} maxLength={280} value={v} aria-label="Badge description" placeholder="Four classes of mudgar, two swings learnt, one sore pair of shoulders." onChange={(e) => setV(e.target.value)} />
+      <div className="pct-row">
+        <span className="muted small">{280 - v.length} left</span>
+        <button type="button" className="btn small-btn" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
       {notice && !error && <p className="saved" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

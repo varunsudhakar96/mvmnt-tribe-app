@@ -8,6 +8,7 @@ import ToolPage from './ToolPage.jsx';
 import { RunPage, ScanPage, CheckInPage, SignupPage, BadgeImg } from './Runs.jsx';
 import Landing from './Landing.jsx';
 import Avatar from './Avatar.jsx';
+import { buildBadgeCard, shareFile } from './badgeCard.js';
 import Leaderboard from './Leaderboard.jsx';
 import Events from './Events.jsx';
 import TicketPage, { TicketLanding } from './Ticket.jsx';
@@ -24,6 +25,14 @@ const Wait = ({ children }) => (
   <Suspense fallback={<main className="shell"><p className="muted">Loading…</p></main>}>{children}</Suspense>
 );
 
+// What each distance badge stands for. Shown in the preview and on the share card.
+const TIER_DESC = {
+  PACER: 'Your first 25 km with the Tribe. The habit has started.',
+  STRIDER: '50 km of Saturday mornings. You keep turning up.',
+  RANGER: '100 km together. Most people never get here.',
+  WAYFARER: '200 km. A regular, a pacer for others, part of the furniture.',
+  VOYAGER: '300 km with the Tribe. The top of the mountain, for now.',
+};
 const TIERS = [
   { badge: 'PACER', km: 25 },
   { badge: 'STRIDER', km: 50 },
@@ -207,9 +216,7 @@ function Dashboard({ p, reload }) {
   const [pbEdit, setPbEdit] = useState(false);
   const [show, setShow] = useState(null);
   const total = Number(p.total_km ?? 0);
-  const prev = [...TIERS].reverse().find((t) => total >= t.km)?.km ?? 0;
   const next = p.next_badge_km ?? null;
-  const progress = next ? Math.min(100, Math.max(0, ((total - prev) / (next - prev)) * 100)) : 100;
   const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
   return (
     <div className="dash">
@@ -246,7 +253,11 @@ function Dashboard({ p, reload }) {
       <HomeScreenNudge />
 
       <ul className="glance" aria-label="At a glance">
-        <li><span className="glance-k">Distance</span><span className="glance-v">{km(total)}<small> km</small></span></li>
+        <li>
+          <span className="glance-k">Distance</span>
+          <span className="glance-v">{km(total)}<small> km</small></span>
+          {next ? <span className="glance-n">{km(next - total)} km to {title(p.next_badge)}</span> : <span className="glance-n">Every milestone earned</span>}
+        </li>
         <li><span className="glance-k">Runs</span><span className="glance-v">{p.total_runs ?? 0}</span></li>
         <li><span className="glance-k">Rank</span><span className="glance-v">{p.rank ? <a className="rank-link" href={href('leaderboard')}>#{p.rank}<small> of {p.runners}</small></a> : '—'}</span></li>
         <li>
@@ -254,26 +265,6 @@ function Dashboard({ p, reload }) {
           <span className="glance-v tabular">{p.pb_5k?.sec ? fmtTime(p.pb_5k.sec) : <button type="button" className="link inline" onClick={() => { pick('runs'); setPbEdit(true); }}>Add</button>}</span>
         </li>
       </ul>
-
-      <section className="badge-card" aria-label="Your badge">
-        <Badge tier={p.badge} />
-        <div className="badge-copy">
-          <p className="badge-name">{p.badge ? title(p.badge) : 'No badge yet'}</p>
-          {next ? (
-            <>
-              <p className="muted">
-                <strong>{km(next - total)} km</strong> to {title(p.next_badge)}
-              </p>
-              <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                   aria-valuenow={Math.round(progress)} aria-label={`Progress to ${title(p.next_badge)}`}>
-                <span style={{ width: `${progress}%` }} />
-              </div>
-            </>
-          ) : (
-            <p className="muted">Every milestone earned.</p>
-          )}
-        </div>
-      </section>
 
       <nav className="ptabs" role="tablist" aria-label="Your activity">
         {[['runs', 'Runs', p.total_runs ?? 0], ['events', 'Events', p.events_count ?? 0], ['programs', 'Programs', p.programs_count ?? 0]].map(([k, label, n]) => (
@@ -323,7 +314,7 @@ function Dashboard({ p, reload }) {
               <ul className="badge-grid">
                 {p.badges.map((b, i) => (
                   <li key={`${b.name}-${i}`}>
-                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
+                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, who: p.name, when: runDate(b.on, { day: 'numeric', month: 'short', year: 'numeric' }), sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
                       <BadgeImg badge={b} size={84} />
                     </button>
                     <span className="badge-grid-name">{b.name}</span>
@@ -424,7 +415,9 @@ function FiveK({ p, onChange, editing, setEditing }) {
           )}
           {edit && (
             <form className="fivek-form" onSubmit={save} noValidate>
-              <DurationPicker sec={sec} onChange={setSec} />
+              <label className="field"><span className="muted small">Your time · hours : minutes : seconds</span>
+                <input className="input time-input" type="time" step="1" value={toClock(sec)} aria-label="Your 5K time" onChange={(e) => { const v = fromClock(e.target.value); if (v !== null) setSec(v); }} />
+              </label>
               <label className="field"><span className="muted small">When</span>
                 <input className="input" type="date" value={on} aria-label="When" onChange={(e) => setOn(e.target.value)} />
               </label>
@@ -443,23 +436,10 @@ function FiveK({ p, onChange, editing, setEditing }) {
   );
 }
 
-// Hours · minutes · seconds as three native pickers — the phone's own wheel on iOS, its list on Android.
-// No typing, no colon, nothing to get wrong.
-function DurationPicker({ sec, onChange }) {
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  const set = (hh, mm, ss) => onChange(hh * 3600 + mm * 60 + ss);
-  const two = (n) => String(n).padStart(2, '0');
-  const opts = (n, pad) => Array.from({ length: n }, (_, i) => <option key={i} value={i}>{pad ? two(i) : i}</option>);
-  return (
-    <div className="dur-pick" role="group" aria-label="Your 5K time">
-      <label><select value={h} onChange={(e) => set(Number(e.target.value), m, s)} aria-label="Hours">{opts(3)}</select><span>hr</span></label>
-      <span className="dur-colon" aria-hidden="true">:</span>
-      <label><select value={m} onChange={(e) => set(h, Number(e.target.value), s)} aria-label="Minutes">{opts(60, true)}</select><span>min</span></label>
-      <span className="dur-colon" aria-hidden="true">:</span>
-      <label><select value={s} onChange={(e) => set(h, m, Number(e.target.value))} aria-label="Seconds">{opts(60, true)}</select><span>sec</span></label>
-    </div>
-  );
-}
+// The phone's own time picker (the wheel on iPhone, the dial on Android) standing in for a duration:
+// hours : minutes : seconds. "00:26:40" is a 26:40 5K.
+const toClock = (sec) => { const s = Math.max(0, Math.round(sec || 0)); const two = (n) => String(n).padStart(2, '0'); return `${two(Math.floor(s / 3600))}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`; };
+const fromClock = (v) => { if (!v) return null; const [h = 0, m = 0, s = 0] = v.split(':').map(Number); return h * 3600 + m * 60 + s; };
 
 
 // ---------- "Add to Home Screen" nudge ----------
@@ -553,7 +533,7 @@ function BadgeSheet({ p, onClose }) {
               return (
                 <li key={t.badge} className={got ? 'got' : 'locked'}>
                   {got
-                    ? <button type="button" className="badge-tap" onClick={() => setShow({ tier: t.badge, name: title(t.badge), sub: `${t.km} km with the Tribe` })} aria-label={`Show ${title(t.badge)}`}><Badge tier={t.badge} size={92} /></button>
+                    ? <button type="button" className="badge-tap" onClick={() => setShow({ tier: t.badge, name: title(t.badge), description: TIER_DESC[t.badge], who: p.name, when: `${t.km} km with the Tribe`, sub: `${t.km} km · earned` })} aria-label={`Show ${title(t.badge)}`}><Badge tier={t.badge} size={92} /></button>
                     : <Badge tier={null} size={92} />}
                   <span className="sheet-tier-name">{title(t.badge)}</span>
                   <span className="muted small">{got ? `${t.km} km · earned` : `${km(t.km - total)} km to go`}</span>
@@ -568,7 +548,7 @@ function BadgeSheet({ p, onClose }) {
               <ul className="sheet-badges">
                 {programs.map((b, i) => (
                   <li key={`${b.name}-${i}`}>
-                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
+                    <button type="button" className="badge-tap" onClick={() => setShow({ badge: b, who: p.name, when: runDate(b.on, { day: 'numeric', month: 'short', year: 'numeric' }), sub: `${shortDate(b.on)}${b.from ? ` · ${b.from}` : ''}` })} aria-label={`Show ${b.name}`}>
                       <BadgeImg badge={b} size={128} />
                     </button>
                     <span className="sheet-badge-name">{b.name}</span>
@@ -596,6 +576,18 @@ function BadgeShow({ item, onClose }) {
   const isImg = Boolean(item.badge);
   const src = item.badge?.image_url;
   const name = isImg ? item.badge.name : item.name;
+  const description = isImg ? item.badge.description : item.description;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  async function share() {
+    setBusy(true); setNote('');
+    try {
+      const file = await buildBadgeCard({ tier: isImg ? null : item.tier, src, name, description, who: item.who, when: item.when, file: `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-badge.png` });
+      const r = await shareFile(file, `${name} · Mvmnt Tribe`);
+      if (r === 'downloaded') setNote('Saved to your downloads.');
+    } catch { setNote("Couldn't make the card. Take a screenshot instead."); }
+    finally { setBusy(false); }
+  }
   return (
     <div className="show-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true" aria-label={name}>
       <div className="show-card">
@@ -607,9 +599,17 @@ function BadgeShow({ item, onClose }) {
           <span className="shine two" aria-hidden="true" />
         </div>
         <h2 className="show-name">{name}</h2>
+        {description && <p className="show-desc">{description}</p>}
         {item.sub && <p className="show-sub">{item.sub}</p>}
         {item.badge?.discount_pct > 0 && <p className="show-sub">{item.badge.discount_pct}% off paid events</p>}
-        <button type="button" className="btn show-close" onClick={onClose}>Close</button>
+        <div className="show-actions">
+          <button type="button" className="btn show-share" onClick={share} disabled={busy}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+            {busy ? 'Making your card…' : 'Share'}
+          </button>
+          <button type="button" className="link show-close" onClick={onClose}>Close</button>
+        </div>
+        {note && <p className="show-sub" role="status">{note}</p>}
       </div>
     </div>
   );

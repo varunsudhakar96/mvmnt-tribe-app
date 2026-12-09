@@ -1,3 +1,5 @@
+-- Badge descriptions: badges.description (≤280 chars), set via admin_save_badge({id, description}); returned by _badge_detail and my_profile().
+alter table public.badges add column if not exists description text;
 -- Profile bio: members.bio (≤160 chars), set_bio(p_bio), my_profile() returns 'bio'.
 alter table public.members add column if not exists bio text;
 CREATE OR REPLACE FUNCTION public.my_profile()
@@ -46,7 +48,7 @@ AS $function$
       select json_agg(json_build_object('on', t.tested_on, 'test', t.test, 'cm', t.height_cm, 'sec', t.time_sec, 'attempts', t.attempts) order by t.tested_on desc, t.test)
       from fitness_tests t where t.member_id = me.id), '[]'::json),
     'badges', coalesce((
-      select json_agg(json_build_object('name', b.name, 'image_url', b.image_url, 'on', ba.awarded_on, 'from', ba.note, 'discount_pct', b.discount_pct)
+      select json_agg(json_build_object('name', b.name, 'image_url', b.image_url, 'on', ba.awarded_on, 'from', ba.note, 'discount_pct', b.discount_pct, 'description', b.description)
                       order by ba.awarded_on desc, ba.created_at desc)
       from badge_awards ba join badges b on b.id = ba.badge_id where ba.member_id = me.id), '[]'::json),
     'attended', coalesce((
