@@ -1546,12 +1546,12 @@ function VenueQr({ run, onChange }) {
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#0a0a0a'; g.textAlign = 'center';
-    g.font = '800 64px "Barlow Condensed", Arial Narrow, sans-serif';
+    g.font = '900 60px "DM Sans", system-ui, sans-serif';
     g.fillText('SCAN TO ATTEND', W / 2, 120);
     g.drawImage(img, 140, 170, 720, 720);
-    g.font = '700 46px "Barlow Condensed", Arial Narrow, sans-serif';
+    g.font = '800 42px "DM Sans", system-ui, sans-serif';
     g.fillText(run.name.toUpperCase(), W / 2, 980, W - 120);
-    g.font = '500 34px Barlow, Arial, sans-serif';
+    g.font = '500 32px "DM Sans", system-ui, sans-serif';
     g.fillStyle = '#6b6b6b';
     g.fillText([runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' }), runTime(run.time)].filter(Boolean).join(' · '), W / 2, 1040, W - 120);
     g.fillText('Open the Mvmnt Tribe app → Attend run, or use your camera.', W / 2, 1180, W - 80);
@@ -2022,7 +2022,10 @@ function JumpBar({ items }) {
     window.scrollTo({ top: y, behavior: 'smooth' });
     setActive(id);
   };
-  useEffect(() => { document.querySelector('.jumpbar .jump.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [active]);
+  useEffect(() => {   // keep the active chip in view, sideways only (scrollIntoView would also hijack the page scroll)
+    const chip = document.querySelector('.jumpbar .jump.on'), nav = chip?.parentElement;
+    if (chip && nav) nav.scrollTo({ left: chip.offsetLeft - nav.clientWidth / 2 + chip.clientWidth / 2, behavior: 'smooth' });
+  }, [active]);
   return (
     <nav className="jumpbar" aria-label="Jump to section">
       {items.map(([id, label]) => <a key={id} href={`#${id}`} className={`jump${active === id ? ' on' : ''}`} onClick={jump(id)}>{label}</a>)}

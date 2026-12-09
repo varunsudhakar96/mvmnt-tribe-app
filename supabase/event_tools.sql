@@ -5,3 +5,4 @@
 -- _tool_open also lets is_admin() through on any day (organiser testing). Live definitions are in the database.
 -- 2026-12-09: events.tool_settings jsonb default '{}'; admin_set_tool(p_id, p_tool, p_settings jsonb default null) (3-arg; the
 -- 2-arg one should be dropped); _run_public returns 'tool_settings'. Beat run settings: {min_spm, max_spm}.
+-- tribe_stats(): public counts for the visitor hero (runners, km, runs & events).

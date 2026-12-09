@@ -1,4 +1,6 @@
 /* Mvmnt Tribe — white, black type, colour only on badges. */
+/* DM Sans (OFL), bundled: variable weight 100–1000, latin subset. See public/fonts/DMSans-OFL.txt */
+@font-face { font-family: 'DM Sans'; src: url('/fonts/DMSans.woff2') format('woff2'); font-weight: 100 1000; font-style: normal; font-display: swap; }
 :root {
   --bg: #ffffff;
   --ink: #0a0a0a;
@@ -11,8 +13,8 @@
   --ok: #067647;      --ok-bg: #ecfdf3;   --ok-line: #75e0a7;
   --wait: #93370d;    --wait-bg: #fef7c3; --wait-line: #fdb022;
   --bad: #b42318;     --bad-bg: #fef3f2;  --bad-line: #fda29b;
-  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --body: 'Barlow', system-ui, -apple-system, sans-serif;
+  --display: 'DM Sans', 'Satoshi', system-ui, -apple-system, sans-serif;
+  --body: 'DM Sans', 'Satoshi', system-ui, -apple-system, sans-serif;
   color-scheme: light;
 }
 
@@ -24,6 +26,7 @@ body {
   font-family: var(--body);
   font-size: 16px;
   line-height: 1.45;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -61,11 +64,10 @@ button { cursor: pointer; background: none; border: 0; }
 
 .display {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 46px;
-  line-height: 0.95;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 1.0;
+  letter-spacing: -0.03em;
 }
 .lede { margin-top: 12px; color: var(--muted); font-size: 16px; max-width: 34ch; text-wrap: pretty; }
 .error, .note p, .muted { text-wrap: pretty; }
@@ -73,7 +75,7 @@ button { cursor: pointer; background: none; border: 0; }
 .eyebrow {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -182,9 +184,8 @@ button { cursor: pointer; background: none; border: 0; }
   color: var(--bg);
   font-family: var(--display);
   font-weight: 800;
-  font-size: 20px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 17px;
+  letter-spacing: -0.015em;
   text-decoration: none;
   transition: transform 0.1s ease, opacity 0.15s ease;
 }
@@ -272,11 +273,12 @@ button { cursor: pointer; background: none; border: 0; }
 
 .section-title {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 15px;
+  font-weight: 700;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  margin-bottom: 6px;
+  color: var(--muted);
+  margin-bottom: 10px;
 }
 .runs { list-style: none; }
 .runs li {
@@ -361,9 +363,9 @@ button { cursor: pointer; background: none; border: 0; }
   display: block;
   font-family: var(--display);
   font-weight: 800;
-  font-size: 22px;
-  line-height: 1.05;
-  text-transform: uppercase;
+  font-size: 19px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 .run-venue { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -585,10 +587,10 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .avatar-btn { display: inline-flex; width: 40px; height: 40px; border-radius: 50%; }
 .avatar { border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; flex: none; }
 .avatar.initials { background: var(--ink); color: var(--bg); font-family: var(--display); font-weight: 800; letter-spacing: 0.04em; }
-.hero { padding: 8px 0 40px; }
+.hero { padding: 8px 0 34px; }
 .hero-quote {
-  font-family: var(--display); font-weight: 900; text-transform: uppercase;
-  font-size: clamp(56px, 19vw, 92px); line-height: 0.86; letter-spacing: -0.01em;
+  font-family: var(--display); font-weight: 900;
+  font-size: clamp(38px, 11.5vw, 56px); line-height: 1.0; letter-spacing: -0.035em;
 }
 .hero .lede { margin-top: 18px; }
 
@@ -665,15 +667,21 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 
 /* ---- Programs, badges, past events ---- */
 .three-seg { grid-template-columns: repeat(3, 1fr); }
-.past-section { margin-top: 36px; }
+.past-section { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
 .past-list, .att-log { list-style: none; }
 .past-list a, .att-log a {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 12px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none;
 }
+.past-list a { padding: 9px 0; border-bottom: 0; gap: 10px; }
 .past-copy, .att-log-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.past-list .run-name, .att-log .run-name { font-size: 17px; }
-.past-list .muted { font-size: 14px; }
+.past-copy { gap: 1px; }
+.past-list .run-name { font-weight: 400; font-size: 15px; letter-spacing: 0; color: var(--ink); opacity: .8; }
+.att-log .run-name { font-size: 17px; }
+.past-list .muted { font-size: 12.5px; font-weight: 400; }
+.past-list .signed-tag { font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.past-list .chev { display: none; }
+.past-section .link.inline { font-weight: 500; font-size: 14px; color: var(--muted); margin-top: 6px; }
 .att-log-n { font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--ok); white-space: nowrap; }
 
 .ended-banner {
@@ -1219,7 +1227,7 @@ form[hidden] { display: none; }
 .beat-at .btn { height: 52px; font-size: 18px; }
 .beat-overlay { position: fixed; inset: 0; z-index: 30; background: rgba(6, 12, 16, .72); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 .beat-dialog { background: var(--bg); color: var(--ink); border-radius: 24px; padding: 24px; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
-.beat-dialog h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1.1; }
+.beat-dialog h2 { margin: 0; font-family: var(--display); font-weight: 900; letter-spacing: -0.03em; font-size: 26px; line-height: 1.1; }
 .beat-dialog p { margin: 0 0 6px; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: reduce) { .beat-stage, .beat-next .swatch, .beat-switch .track, .beat-switch .knob { transition: none; } }
@@ -1228,7 +1236,7 @@ form[hidden] { display: none; }
 /* ---- Event tools: card, gate, admin, profile ---- */
 .tools-card { margin-top: 18px; padding: 16px; border: 1.5px solid var(--ink); border-radius: 18px; display: flex; flex-direction: column; gap: 8px; }
 .tools-card .eyebrow { margin: 0; }
-.tools-name { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 28px; line-height: 1; }
+.tools-name { margin: 0; font-family: var(--display); font-weight: 900; letter-spacing: -0.03em; font-size: 26px; line-height: 1; }
 .tools-card .muted { margin: 0; }
 .tools-card .btn { margin-top: 6px; }
 .tools-result { margin: 0; font-weight: 700; color: var(--ok); }
@@ -1280,7 +1288,7 @@ form[hidden] { display: none; }
 .sheet-handle { display: flex; justify-content: center; padding: 10px 0 4px; touch-action: none; cursor: grab; }
 .sheet-handle span { width: 44px; height: 5px; border-radius: 999px; background: var(--line); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 20px 10px; }
-.sheet-head .display { margin: 0; font-size: 30px; }
+.sheet-head .display { margin: 0; font-size: 28px; }
 .sheet-body { overflow-y: auto; padding: 4px 20px 28px; display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
 .sheet-body .eyebrow { margin: 12px 0 0; }
 .sheet-tiers { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 10px; }
@@ -1295,3 +1303,27 @@ form[hidden] { display: none; }
 @keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-overlay { animation: none; } }
+
+/* ---- Home hero: members get a personal greeting and a rail of what's next; visitors get the quote and the Tribe in numbers ---- */
+.hero-me { padding: 8px 0 26px; }
+.hero-me .lede { margin-top: 10px; }
+.next-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; margin: 18px -20px 0; padding: 0 20px 6px; -webkit-overflow-scrolling: touch; }
+.next-rail::after { content: ""; flex: 0 0 10px; }
+.next-rail::-webkit-scrollbar { display: none; }
+.next-card { flex: 0 0 calc(100% - 44px); scroll-snap-align: start; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--ink); color: var(--bg); text-decoration: none; min-width: 0; }
+.next-rail.single .next-card { flex-basis: 100%; }
+.next-card .nc-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.next-card .nc-when { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .72; }
+.next-card .nc-name { font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: -0.03em; line-height: 1.02; overflow-wrap: anywhere; }
+.next-card .nc-sub { font-size: 13px; opacity: .8; }
+.next-card .nc-status { font-size: 13px; font-weight: 700; margin-top: 2px; }
+.next-card .nc-status.in { color: #7ee2a8; }
+.next-card .nc-thumb { flex: none; width: 56px; height: 70px; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.12); }
+.next-card .nc-go { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--bg); color: var(--ink); display: grid; place-items: center; font-weight: 900; font-size: 18px; }
+.rail-dots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.rail-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.rail-dots span.on { background: var(--ink); }
+.tribe-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+.tribe-stats div { border-top: 2px solid var(--ink); padding-top: 8px; }
+.tribe-stats b { display: block; font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tribe-stats span { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }

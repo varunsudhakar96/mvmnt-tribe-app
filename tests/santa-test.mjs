@@ -163,7 +163,7 @@ await session(async (page, login) => {
   await page.goto(`${BASE}/#/admin/run/${FULLID}`); await page.waitForSelector('.atabs');
   check('sticky tab bar: Edit · Sign-ups · 10 · Check-in · More, Edit selected, sign-up list hidden', (await page.locator('.atab').allInnerTexts()).join('|').toLowerCase().includes('sign-ups · 10') && (await page.locator('.atab.on').innerText()).toLowerCase() === 'edit' && (await page.locator('.signups').count()) === 0 && (await page.locator('.atabs').evaluate((el) => getComputedStyle(el).position)) === 'sticky');
   check('jump bar in Edit lists the form sections', (await page.locator('.jumpbar .jump').allInnerTexts()).join(',') === 'Basics,Route,Included,Look,Form,Check-in,Payment,Visibility');
-  await page.click('.jumpbar .jump:has-text("Payment")'); await page.waitForTimeout(1200);
+  await page.click('.jumpbar .jump:has-text("Payment")'); await page.waitForTimeout(2000);
   check('tapping Payment scrolls the form there, under the sticky bars', (await page.evaluate(() => document.getElementById('pay-h').getBoundingClientRect().top)) < 200);
   await page.screenshot({ path: `${OUT}/santa-7-tabs.png`, fullPage: false });
   await page.click('.atab:has-text("Sign-ups")'); await page.waitForSelector('.signups');

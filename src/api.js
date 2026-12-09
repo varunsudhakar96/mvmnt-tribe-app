@@ -297,6 +297,7 @@ export const pastEvents = () => rpc('past_events');
 export const leaderboard = () => rpc('public_leaderboard');
 export const runDetail = (id) => rpc('run_detail', { p_id: id });
 export const runBySlug = (slug) => rpc('run_by_slug', { p_slug: slug });
+export const tribeStats = () => rpc('tribe_stats');
 // The link to share for an event: the short one when it has a short name
 export const runLink = (run) => run?.slug && run.published !== false ? `${window.location.origin}/${run.slug}` : `${window.location.origin}${window.location.pathname}#/run/${run.id}`;  // drafts keep the private long link
 export const attendRun = (id, code) => rpc('attend_run', { p_id: id, p_code: code });

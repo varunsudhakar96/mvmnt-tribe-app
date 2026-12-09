@@ -94,22 +94,22 @@ export function Ticket({ run, name, onDone, backHref }) {
       g.fillStyle = donated ? '#f1faf3' : '#fff'; g.fillRect(0, 0, W, H);
       if (donated) { g.fillStyle = '#0b7a3b'; g.fillRect(0, 0, W, 18); }
       g.fillStyle = donated ? '#0b7a3b' : '#0a0a0a';
-      g.font = '800 40px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left';
+      g.font = '800 36px "DM Sans", system-ui, sans-serif'; g.textAlign = 'left';
       g.fillText(donated ? 'MVMNT TRIBE · TICKET · TREE PLANTER' : 'MVMNT TRIBE · TICKET', 80, 110);
       g.fillStyle = '#0a0a0a';
-      g.font = '900 86px "Barlow Condensed", "Arial Narrow", sans-serif';
+      g.font = '900 78px "DM Sans", system-ui, sans-serif';
       wrap(g, run.name.toUpperCase(), 80, 210, W - 160, 88, 2);
-      g.font = '500 40px Barlow, Arial, sans-serif'; g.fillStyle = '#6b6b6b';
+      g.font = '500 38px "DM Sans", system-ui, sans-serif'; g.fillStyle = '#6b6b6b';
       g.fillText(runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (run.time ? ` · ${runTime(run.time)}` : ''), 80, 420);
       if (run.venue) g.fillText(run.venue, 80, 475);
       else if (run.map_url) g.fillText('Location: see the event page in the app', 80, 475);
-      g.fillStyle = '#0a0a0a'; g.font = '700 46px Barlow, Arial, sans-serif';
+      g.fillStyle = '#0a0a0a'; g.font = '700 44px "DM Sans", system-ui, sans-serif';
       g.fillText(name || '', 80, 560);
       g.drawImage(img, 240, 620, 600, 600);
       g.textAlign = 'center';
-      g.font = '800 54px "Barlow Condensed", "Arial Narrow", sans-serif';
+      g.font = '800 50px "DM Sans", system-ui, sans-serif';
       g.fillText(code, W / 2, 1300);
-      g.font = '500 32px Barlow, Arial, sans-serif'; g.fillStyle = '#6b6b6b';
+      g.font = '500 30px "DM Sans", system-ui, sans-serif'; g.fillStyle = '#6b6b6b';
       g.fillText(run.my_test ? 'TEST TICKET · not a real booking' : venueDue ? `Pay ${rupees(due)} at the venue${discNote}` : paid ? `Paid ${rupees(due)}${discNote}` : donated ? 'Donated to the cause · thank you' : 'Show this at the door', W / 2, 1360);
       g.fillText('mvmnttribe', W / 2, 1440);
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));

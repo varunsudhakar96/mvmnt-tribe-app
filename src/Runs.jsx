@@ -9,7 +9,7 @@ import { tool as toolFor } from './tools/index.jsx';
 // A draft the organiser shared for testing: not listed anywhere, sign-ups and payments are tests.
 const preview = (r) => r && r.published === false;
 // A program whose first class has happened and that hasn't been ended.
-const ongoing = (r) => r && r.kind === 'program' && r.started && !r.ended;
+export const ongoing = (r) => r && r.kind === 'program' && r.started && !r.ended;
 const nextClass = (r) => (r?.next_class ? runDate(r.next_class, { weekday: 'short', day: 'numeric', month: 'short' }) : '');
 const Scanner = lazy(() => import('./Scanner.jsx'));
 
@@ -20,21 +20,21 @@ const isBlank = (v) => (Array.isArray(v) ? v.length === 0 : !String(v ?? '').tri
 const isRun = (r) => (r?.kind ?? 'run') === 'run';
 const isProgram = (r) => r?.kind === 'program';
 const noun = (r) => (isProgram(r) ? 'program' : isRun(r) ? 'run' : 'event');
-const KIND_TAG = { event: 'Event', trek: 'Trek', program: 'Program' };
+export const KIND_TAG = { event: 'Event', trek: 'Trek', program: 'Program' };
 const DIFF = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', extreme: 'Extreme' };
 export const trekInfo = (r) => [DIFF[r?.difficulty], r?.trek_km ? `${Number(r.trek_km)} km` : ''].filter(Boolean).join(' · ');
-const holding = (r) => r?.my_status === 'pending' || r?.my_status === 'confirmed';
+export const holding = (r) => r?.my_status === 'pending' || r?.my_status === 'confirmed';
 const pending = (r) => r?.my_status === 'pending';
 const online = (r) => r?.payment_mode === 'online';
 const venueDue = (r) => r?.my_payment === 'venue';
 const ticketScan = (r) => r?.checkin_mode === 'ticket' || r?.checkin_mode === 'both';
 const venueScan = (r) => r?.checkin_mode !== 'ticket';
-const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+export const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const upiLink = (r) => `upi://pay?pa=${encodeURIComponent(r.upi_id)}&pn=${encodeURIComponent('Mvmnt Tribe')}&am=${priceFor(r)}&cu=INR&tn=${encodeURIComponent(r.name.slice(0, 40))}`;
 const kmText = (n) => { const v = Number(n || 0); return Number.isInteger(v) ? String(v) : String(+v.toFixed(2)); };
 const when = (r) => [runDate(r.date), runTime(r.time)].filter(Boolean).join(' · ');
 
-function Poster({ src, alt, className }) {
+export function Poster({ src, alt, className }) {
   if (!src) {
     return (
       <div className={`${className} poster-blank`} aria-hidden="true">
@@ -46,15 +46,17 @@ function Poster({ src, alt, className }) {
 }
 
 // ---------- Home section ----------
-export function UpcomingRuns() {
-  const [runs, setRuns] = useState(undefined);
-  const [error, setError] = useState('');
-
+export function UpcomingRuns({ runs: given, error: givenError, reload } = {}) {
+  const [own, setOwn] = useState(undefined);
+  const [ownError, setOwnError] = useState('');
   const load = useCallback(async () => {
-    setError('');
-    try { setRuns(await upcomingRuns()); } catch (e) { setError(messageFor(e.code)); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+    if (reload) return reload();
+    setOwnError('');
+    try { setOwn(await upcomingRuns()); } catch (e) { setOwnError(messageFor(e.code)); }
+  }, [reload]);
+  useEffect(() => { if (given === undefined && !reload) load(); }, [load, given, reload]);
+  const runs = given !== undefined ? given : own;
+  const error = givenError || ownError;
 
   const live = (runs || []).filter(ongoing);
   const coming = (runs || []).filter((r) => !ongoing(r));
