@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, parseTime, pace, setPb5k, myToolResults } from './api.js';
 import { tool as toolFor } from './tools/index.jsx';
 import { useRoute, href } from './router.js';
@@ -163,6 +163,8 @@ function Dashboard({ p, reload }) {
   const [pbEdit, setPbEdit] = useState(false);
   const total = Number(p.total_km ?? 0);
   const prev = [...TIERS].reverse().find((t) => total >= t.km)?.km ?? 0;
+  const [sheet, setSheet] = useState(false);
+  const badgeCount = TIERS.filter((t) => total >= t.km).length + (p.badges?.length || 0);
   const next = p.next_badge_km ?? null;
   const progress = next ? Math.min(100, Math.max(0, ((total - prev) / (next - prev)) * 100)) : 100;
   const firstName = (p.name || '').split(' ')[0];
@@ -244,8 +246,10 @@ function Dashboard({ p, reload }) {
               ) : (
                 <p className="muted">Every milestone earned.</p>
               )}
+              <button type="button" className="link inline view-badges" onClick={() => setSheet(true)}>View my badges{badgeCount ? ` · ${badgeCount}` : ''}</button>
             </div>
           </section>
+          {sheet && <BadgeSheet p={p} onClose={() => setSheet(false)} />}
 
           <FiveK p={p} onChange={reload} editing={pbEdit} setEditing={setPbEdit} />
           <ToolStats />
@@ -446,5 +450,75 @@ function ToolStats() {
         ))}
       </ul>
     </section>
+  );
+}
+
+
+// ---------- Bottom sheet: every badge, earned and still to come ----------
+function BadgeSheet({ p, onClose }) {
+  const total = Number(p.total_km || 0);
+  const ref = useRef(null);
+  const drag = useRef({ y0: null, dy: 0 });
+  useEffect(() => {
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const key = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', key); };
+  }, [onClose]);
+  // swipe down on the handle to dismiss
+  const onStart = (e) => { drag.current = { y0: e.touches[0].clientY, dy: 0 }; };
+  const onMove = (e) => {
+    if (drag.current.y0 === null) return;
+    const dy = Math.max(0, e.touches[0].clientY - drag.current.y0); drag.current.dy = dy;
+    if (ref.current) { ref.current.style.transform = `translateY(${dy}px)`; ref.current.style.transition = 'none'; }
+  };
+  const onEnd = () => {
+    const dy = drag.current.dy; drag.current = { y0: null, dy: 0 };
+    if (ref.current) { ref.current.style.transition = ''; ref.current.style.transform = ''; }
+    if (dy > 110) onClose();
+  };
+  const earnedTiers = TIERS.filter((t) => total >= t.km).length;
+  const programs = p.badges || [];
+  return (
+    <div className="sheet-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+        <div className="sheet-handle" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}><span /></div>
+        <header className="sheet-head">
+          <h2 id="sheet-h" className="display">My badges</h2>
+          <button type="button" className="link inline" onClick={onClose}>Close</button>
+        </header>
+        <div className="sheet-body">
+          <p className="eyebrow">Distance · {earnedTiers} of {TIERS.length}</p>
+          <p className="muted small">{km(total)} km with the Tribe so far.</p>
+          <ul className="sheet-tiers">
+            {TIERS.map((t) => {
+              const got = total >= t.km;
+              return (
+                <li key={t.badge} className={got ? 'got' : 'locked'}>
+                  <Badge tier={got ? t.badge : null} size={92} />
+                  <span className="sheet-tier-name">{title(t.badge)}</span>
+                  <span className="muted small">{got ? `${t.km} km · earned` : `${km(t.km - total)} km to go`}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="eyebrow">Programs & events · {programs.length}</p>
+          {programs.length === 0
+            ? <p className="muted">Finish a program or a special event and its badge lands here.</p>
+            : (
+              <ul className="sheet-badges">
+                {programs.map((b, i) => (
+                  <li key={`${b.name}-${i}`}>
+                    <BadgeImg badge={b} size={128} />
+                    <span className="sheet-badge-name">{b.name}</span>
+                    <span className="muted small">{shortDate(b.on)}{b.from ? ` · ${b.from}` : ''}</span>
+                    {b.discount_pct > 0 && <span className="sheet-perk">{b.discount_pct}% off paid events</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
+      </section>
+    </div>
   );
 }

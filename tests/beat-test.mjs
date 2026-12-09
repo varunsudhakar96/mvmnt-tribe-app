@@ -40,7 +40,7 @@ async function session(fn, { who: preset = null } = {}) {
     if (url.includes('/auth/v1/user')) return send({ id: 'u-' + who, aud: 'authenticated', role: 'authenticated' });
     const rpc = url.match(/\/rest\/v1\/rpc\/(\w+)/)?.[1];
     switch (rpc) {
-      case 'my_profile': return send({ name: who === '9876500009' ? 'Varun' : 'Asha', phone: who, is_admin: who === '9876500009', total_km: 10, total_runs: 2, recent: [], badges: [], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
+      case 'my_profile': return send({ name: who === '9876500009' ? 'Varun' : 'Asha', phone: who, is_admin: who === '9876500009', total_km: 62, total_runs: 12, badge: 'STRIDER', next_badge: 'RANGER', recent: [], badges: [{ name: 'Mudgar Workshop', image_url: null, on: day(-10), from: 'Mudgar Workshop', discount_pct: 10 }, { name: 'Animal Flow 101', image_url: null, on: day(-30), from: null, discount_pct: 0 }], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
       case 'upcoming_runs': return send([pub(who)]);
       case 'past_events': return send([]);
       case 'run_detail': return send(pub(who));
@@ -214,6 +214,21 @@ await session(async (page, login) => {
   await page.click('.beat-dock .btn:has-text("Start now")'); await page.waitForSelector('.beat-stage:not(.idle)');
   await page.click('.beat-dock .btn.danger'); await page.waitForSelector('.beat-dialog'); await page.click('.beat-dialog .btn:has-text("Stop the run")'); await page.waitForSelector('.beat-stage.idle');
   check('nothing saved from test mode', JSON.stringify(state.results) === before);
+});
+
+// 4c. Badge sheet on the profile
+await session(async (page, login) => {
+  await login('9876500001');
+  await page.goto(`${BASE}/#/me`); await page.waitForSelector('.view-badges');
+  check('"View my badges · 4" under the distance badge (2 tiers + 2 program badges)', (await page.locator('.view-badges').innerText()).includes('View my badges · 4'));
+  await page.click('.view-badges'); await page.waitForSelector('.sheet');
+  check('sheet: 5 distance tiers, 2 earned, 3 locked with km to go', (await page.locator('.sheet-tiers li').count()) === 5 && (await page.locator('.sheet-tiers li.got').count()) === 2 && (await page.locator('.sheet-tiers li.locked').nth(0).innerText()).includes('38 km to go'));
+  check('sheet: program badges big, with date and 10% perk', (await page.locator('.sheet-badges li').count()) === 2 && (await page.locator('.sheet-perk').innerText()) === '10% off paid events');
+  await page.waitForTimeout(500); await page.screenshot({ path: `${OUT}/badges-sheet.png`, fullPage: false });
+  await page.keyboard.press('Escape');
+  check('Escape closes it', (await page.locator('.sheet').count()) === 0);
+  await page.click('.view-badges'); await page.waitForSelector('.sheet'); await page.click('.sheet-head button:has-text("Close")');
+  check('Close button closes it', (await page.locator('.sheet').count()) === 0);
 });
 
 // 5. Admin sees results
