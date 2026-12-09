@@ -100,6 +100,7 @@ const MESSAGES = {
   bad_class_date: "That date isn't one of this program's class days.",
   bad_time: 'A 5K time should be between 10 minutes and 2 hours.',
   bio_too_long: 'Keep your bio under 160 characters.',
+  bad_dob: 'Pick your actual date of birth.',
   badge_desc_too_long: 'Keep the description under 280 characters.',
   bad_date: 'That date is in the future.',
   waiver_required: 'Please read the participation terms and tick to agree before continuing.',
@@ -323,6 +324,7 @@ export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('
 // Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.
 export const setPb5k = (sec, on = null) => rpc('set_pb_5k', { p_time_sec: sec, p_on: on });
 export const setBio = (bio) => rpc('set_bio', { p_bio: bio });
+export const setDob = (dob) => rpc('set_dob', { p_dob: dob || null });
 // "27:45" / "1:02:10" <-> seconds. parseTime returns null for blank and NaN for junk.
 export const fmtTime = (sec) => { const s = Math.round(Number(sec) || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };

@@ -1,3 +1,5 @@
+-- Birthdays: members.dob, set_dob(p_dob) (10–100 years ago or null), my_profile() returns 'dob', admin_members() returns 'birthdays' (next occurrence, age) and totals.dobs.
+alter table public.members add column if not exists dob date;
 -- Badge descriptions: badges.description (≤280 chars), set via admin_save_badge({id, description}); returned by _badge_detail and my_profile().
 alter table public.badges add column if not exists description text;
 -- Profile bio: members.bio (≤160 chars), set_bio(p_bio), my_profile() returns 'bio'.
@@ -8,11 +10,11 @@ CREATE OR REPLACE FUNCTION public.my_profile()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  with me as (select id, phone, is_admin, avatar_url, bio from members where auth_user_id = auth.uid() limit 1),
+  with me as (select id, phone, is_admin, avatar_url, bio, dob from members where auth_user_id = auth.uid() limit 1),
   ranked as (select l.*, rank() over (order by l.total_km desc) as rnk from leaderboard l),
   tiers(badge, km) as (values ('PACER',25),('STRIDER',50),('RANGER',100),('WAYFARER',200),('VOYAGER',300))
   select json_build_object(
-    'name', r.name, 'phone', me.phone, 'is_admin', me.is_admin, 'avatar_url', me.avatar_url, 'bio', me.bio,
+    'name', r.name, 'phone', me.phone, 'is_admin', me.is_admin, 'avatar_url', me.avatar_url, 'bio', me.bio, 'dob', me.dob,
     'total_km', round(r.total_km, 2), 'total_runs', r.total_runs, 'badge', r.badge,
     'rank', case when r.total_km > 0 then r.rnk end,
     'runners', (select count(*) from leaderboard where total_km > 0),

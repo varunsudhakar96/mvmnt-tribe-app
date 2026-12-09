@@ -60,7 +60,7 @@ async function session(fn) {
     const rpc = url.match(/\/rest\/v1\/rpc\/(\w+)/)?.[1];
     const e = () => events.find((x) => x.id === body.p_id);
     switch (rpc) {
-      case 'my_profile': return send({ name: 'Varun', phone: who, is_admin: true, total_km: 0, total_runs: 0, recent: [], badges: [], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
+      case 'my_profile': return send({ name: 'Varun', phone: who, is_admin: true, dob: '1996-09-04', total_km: 0, total_runs: 0, recent: [], badges: [], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
       case 'upcoming_runs': return send(events.map((x) => pub(x, who)));
       case 'past_events': return send([]);
       case 'run_detail': return send(pub(e(), who));

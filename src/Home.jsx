@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, pace, setPb5k, setBio, myToolResults } from './api.js';
+import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, pace, setPb5k, setBio, setDob, myToolResults } from './api.js';
 import { tool as toolFor } from './tools/index.jsx';
 import { useRoute, href } from './router.js';
 import Wordmark from './Wordmark.jsx';
@@ -97,7 +97,7 @@ export default function Home() {
       if (b === 'badge' && c) return <Wait><AdminBadgeDetail id={c} /></Wait>;
       return <Wait><AdminRuns /></Wait>;
     }
-    if (a !== 'me') return <Landing profile={profile} />;
+    if (a !== 'me') return <Landing profile={profile} reloadProfile={load} />;
   }
   if (profile === undefined && !error) {
     return parts.length === 0 ? <Landing profile={undefined} /> : <main className="shell"><p className="muted">Loading…</p></main>;
@@ -175,10 +175,43 @@ function ProfileHead({ p, onChange }) {
         </div>
       </div>
       <Bio p={p} onChange={onChange} />
+      <Birthday p={p} onChange={onChange} />
       {err && <p className="error small" role="alert">{err}</p>}
       {sheet && <BadgeSheet p={p} onClose={() => setSheet(false)} />}
     </section>
   );
+}
+
+// Birthday: shown as day and month only; editable with the phone's date picker.
+function Birthday({ p, onChange }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(p.dob || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const now = new Date();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await setDob(v || null); setEdit(false); await onChange(); } catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
+  }
+  if (edit) {
+    return (
+      <form className="bio-form" onSubmit={save} noValidate>
+        <label className="field"><span className="muted small">Date of birth</span>
+          <input className="input" type="date" value={v} min={iso(new Date(now.getFullYear() - 100, now.getMonth(), now.getDate()))} max={iso(new Date(now.getFullYear() - 10, now.getMonth(), now.getDate()))} onChange={(e) => setV(e.target.value)} autoFocus />
+        </label>
+        <div className="row-actions">
+          <button className="btn small-btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          {p.dob && <button type="button" className="link small" onClick={() => { setV(''); setDob(null).then(() => { setEdit(false); onChange(); }); }}>Remove</button>}
+          <button type="button" className="link small" onClick={() => setEdit(false)}>Cancel</button>
+        </div>
+        {err && <p className="error small" role="alert">{err}</p>}
+      </form>
+    );
+  }
+  return p.dob
+    ? <p className="me-dob muted small">Birthday {runDate(p.dob, { day: 'numeric', month: 'long' })} <button type="button" className="link inline small bio-edit" onClick={() => setEdit(true)} aria-label="Edit birthday">Edit</button></p>
+    : <button type="button" className="link inline bio-add small" onClick={() => setEdit(true)}>+ Add your birthday</button>;
 }
 
 // A line about you, under your name. Optional, 160 characters.

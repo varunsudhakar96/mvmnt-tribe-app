@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Wordmark from './Wordmark.jsx';
 import Avatar from './Avatar.jsx';
+import BirthdaySheet, { wantsBirthday } from './BirthdaySheet.jsx';
 import { UpcomingRuns, PastEvents, Poster, ongoing, holding, trekInfo, KIND_TAG, rupees } from './Runs.jsx';
 import Menu from './Menu.jsx';
 import { href } from './router.js';
@@ -13,7 +14,9 @@ const firstName = (n) => (n || '').trim().split(/\s+/)[0] || 'there';
 const kmText = (n) => { const v = Number(n || 0); return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 
 // The main page for everyone. Members get a greeting and a rail of what's next; visitors get the quote and the numbers.
-export default function Landing({ profile }) {
+export default function Landing({ profile, reloadProfile }) {
+  const [askDob, setAskDob] = useState(() => wantsBirthday(profile));
+  useEffect(() => { if (profile && !profile.dob && wantsBirthday(profile)) setAskDob(true); }, [profile?.phone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [runs, setRuns] = useState(undefined);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -38,6 +41,7 @@ export default function Landing({ profile }) {
       {profile ? <MemberHero profile={profile} runs={runs} error={error} reload={load} /> : <VisitorHero />}
       {!profile && <UpcomingRuns runs={runs} error={error} reload={load} />}
       <PastEvents />
+      {askDob && profile && <BirthdaySheet onDone={(saved) => { setAskDob(false); if (saved) reloadProfile?.(); }} />}
     </main>
   );
 }

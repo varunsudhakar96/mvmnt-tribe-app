@@ -103,6 +103,7 @@ export function AdminMembers() {
               <div><dt>New this week</dt><dd>{t.new_7d}</dd></div>
               <div><dt>Opened this week</dt><dd>{t.active_7d}</dd></div>
               <div><dt>Not joined yet</dt><dd>{t.not_joined}</dd><span>have runs logged</span></div>
+              <div><dt>Birthdays known</dt><dd>{t.dobs ?? 0}</dd><span>of {t.accounts} accounts</span></div>
             </dl>
             <div className="bar big" role="progressbar" aria-valuemin={0} aria-valuemax={100}
                  aria-valuenow={Math.round((t.accounts / Math.max(1, t.runners)) * 100)} aria-label="Runners on the app">
@@ -113,11 +114,14 @@ export function AdminMembers() {
               <button role="tab" aria-selected={view === 'not_joined'} className={view === 'not_joined' ? 'on' : ''} onClick={() => setView('not_joined')}>Not joined</button>
               <button role="tab" aria-selected={view === 'joined'} className={view === 'joined' ? 'on' : ''} onClick={() => setView('joined')}>Joined</button>
               <button role="tab" aria-selected={view === 'checks'} className={view === 'checks' ? 'on' : ''} onClick={() => setView('checks')}>Check{checks ? ` · ${checks}` : ''}</button>
+              <button role="tab" aria-selected={view === 'birthdays'} className={view === 'birthdays' ? 'on' : ''} onClick={() => setView('birthdays')}>Birthdays</button>
             </div>
 
-            {view !== 'checks' && (
+            {view !== 'checks' && view !== 'birthdays' && (
               <input className="input" type="search" placeholder="Search name or number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search members" />
             )}
+
+            {view === 'birthdays' && <Birthdays list={data.birthdays || []} />}
 
             {view === 'not_joined' && (
               <section aria-label="Runners not on the app yet" className="stack tight">
@@ -1726,6 +1730,26 @@ function TierDiscounts() {
       )}
       {notice && !error && <p className="saved" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+// Upcoming birthdays, soonest first. Members add their own from the home-page sheet or their profile.
+function Birthdays({ list }) {
+  const soon = list.filter((b) => (new Date(b.next) - Date.now()) / 864e5 <= 30);
+  const later = list.filter((b) => !soon.includes(b));
+  const row = (b) => (
+    <li key={`${b.phone}-${b.name}`}>
+      <div className="su-row"><span>{b.name}</span><strong>{runDate(b.next, { day: 'numeric', month: 'short' })}</strong></div>
+      <span className="muted small">{fmtPhone(b.phone)} · turns {b.age}{String(b.next) === today() ? ' · today' : ''}</span>
+    </li>
+  );
+  if (!list.length) return <p className="muted">Nobody has added a birthday yet. Members get asked on the home page after they log in.</p>;
+  return (
+    <section aria-label="Birthdays" className="stack tight">
+      <h2 className="section-title">Next 30 days · {soon.length}</h2>
+      {soon.length ? <ol className="su-list">{soon.map(row)}</ol> : <p className="muted small">None coming up.</p>}
+      {later.length > 0 && (<><h2 className="section-title">Later · {later.length}</h2><ol className="su-list">{later.map(row)}</ol></>)}
     </section>
   );
 }

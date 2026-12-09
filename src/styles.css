@@ -1402,3 +1402,19 @@ h1, h2, h3, .display, .hero-quote, .run-name, .nc-name, .tools-name, .me-name, .
 @keyframes show-float { 0%, 100% { transform: translateY(0) rotateZ(-1.5deg); } 50% { transform: translateY(-10px) rotateZ(1.5deg); } }
 @keyframes show-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .shine-wrap, .shine { animation: none; } }
+
+/* ---------- Birthday sheet ---------- */
+.dob-sheet { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.dob-body { padding: 6px 24px 22px; display: flex; flex-direction: column; gap: 12px; }
+.dob-icon { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--bg); margin: 2px 0 4px; }
+.dob-icon::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: linear-gradient(120deg, #c89b3c, #7c5cff, #2fc27a, #c89b3c); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.dob-body .eyebrow { margin: 0; }
+.dob-h { margin: 0; font-family: var(--display); font-weight: 900; font-size: 32px; line-height: 1.02; letter-spacing: -.03em; }
+.dob-p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.dob-field { display: grid; gap: 6px; margin-top: 6px; }
+.dob-field > span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dob-input { border-color: var(--ink); font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: -.02em; min-height: 64px; }
+.dob-input::-webkit-date-and-time-value { text-align: left; }
+.dob-save { margin-top: 6px; }
+.dob-later { align-self: center; color: var(--muted); font-weight: 600; }
+.me-dob { margin: -6px 0 0; }

@@ -40,7 +40,7 @@ async function session(fn, { who: preset = null } = {}) {
     if (url.includes('/auth/v1/user')) return send({ id: 'u-' + who, aud: 'authenticated', role: 'authenticated' });
     const rpc = url.match(/\/rest\/v1\/rpc\/(\w+)/)?.[1];
     switch (rpc) {
-      case 'my_profile': return send({ name: who === '9876500009' ? 'Varun' : 'Asha', phone: who, is_admin: who === '9876500009', total_km: 62, total_runs: 12, badge: 'STRIDER', next_badge: 'RANGER', recent: [], badges: [{ name: 'Mudgar Workshop', image_url: null, on: day(-10), from: 'Mudgar Workshop', discount_pct: 10 }, { name: 'Animal Flow 101', image_url: null, on: day(-30), from: null, discount_pct: 0 }], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
+      case 'my_profile': return send({ name: who === '9876500009' ? 'Varun' : 'Asha', phone: who, is_admin: who === '9876500009', dob: '1996-09-04', total_km: 62, total_runs: 12, badge: 'STRIDER', next_badge: 'RANGER', recent: [], badges: [{ name: 'Mudgar Workshop', image_url: null, on: day(-10), from: 'Mudgar Workshop', discount_pct: 10 }, { name: 'Animal Flow 101', image_url: null, on: day(-30), from: null, discount_pct: 0 }], attended: [], discounts: [], upcoming: [], events_count: 0, programs_count: 0 });
       case 'upcoming_runs': return send([pub(who)]);
       case 'past_events': return send([]);
       case 'run_detail': return send(pub(who));
