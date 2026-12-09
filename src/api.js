@@ -314,7 +314,7 @@ export const adminSetDonation = (id, memberId, state, amount = null) => rpc('adm
 // Event tools
 export const saveToolResult = (id, toolKey, result) => rpc('save_tool_result', { p_id: id, p_tool: toolKey, p_result: result });
 export const myToolResults = () => rpc('my_tool_results');
-export const adminSetTool = (id, toolKey) => rpc('admin_set_tool', { p_id: id, p_tool: toolKey });
+export const adminSetTool = (id, toolKey, settings = null) => rpc('admin_set_tool', { p_id: id, p_tool: toolKey, p_settings: settings ?? {} });
 export const donor = (run) => run?.my_donation === 'claimed' || run?.my_donation === 'confirmed';
 export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree, p_time_sec: timeSec ?? null });
 // Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.

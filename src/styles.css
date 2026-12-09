@@ -1253,3 +1253,14 @@ form[hidden] { display: none; }
 .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tool-item .btn.small { align-self: flex-start; margin-top: 4px; }
 .test-banner { position: sticky; top: 0; z-index: 25; display: flex; gap: 14px; align-items: center; padding: 8px 16px; background: var(--wait-bg); color: var(--wait); border-bottom: 1.5px solid var(--wait-line); font-size: 13px; font-weight: 700; }
+
+/* ---- Tool settings (admin) ---- */
+.tool-settings { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; }
+.tool-settings .btn.small { align-self: flex-start; }
+.plan-preview { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; --low: #0E5A6A; --mid: #1F5A36; --high: #F2B524; }
+.plan-preview li { display: grid; grid-template-columns: 44px 5px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 4px; font-size: 14px; }
+.plan-preview .t, .plan-preview .lvl { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-preview .lvl { font-weight: 700; color: var(--ink); }
+.plan-preview .bar { align-self: stretch; min-height: 22px; border-radius: 3px; background: var(--c); }
+.plan-preview .band-low { --c: var(--low); } .plan-preview .band-mid { --c: var(--mid); } .plan-preview .band-high { --c: var(--high); }
+.test-settings { padding-top: 12px; padding-bottom: 0; }

@@ -2045,6 +2045,15 @@ function ToolsTab({ run, onChange }) {
     catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
   }
   const results = (run.tool_results || []).filter((r) => r.tool === current);
+  const [settings, setSettings] = useState(() => withDefaults(t, run.tool_settings));
+  useEffect(() => { setSettings(withDefaults(toolFor(run.tool), run.tool_settings)); }, [run.tool, run.tool_settings]);
+  const cleaned = t?.clean ? t.clean(settings) : settings;
+  const dirty = t?.settings && JSON.stringify(cleaned) !== JSON.stringify(withDefaults(t, run.tool_settings));
+  async function saveSettings() {
+    setBusy(true); setErr(''); setOk('');
+    try { onChange(await adminSetTool(run.id, current, cleaned)); setOk('Settings saved.'); }
+    catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
+  }
   const fmtWhen = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <section className="tools-admin" aria-labelledby="tools-h">
@@ -2057,6 +2066,11 @@ function ToolsTab({ run, onChange }) {
         </select>
         {t && <span className="hint">{t.adminHint}</span>}
       </label>
+      {t?.settings && (
+        <ToolSettings t={t} value={settings} onChange={setSettings}>
+          <button type="button" className="btn small" disabled={busy || !dirty} onClick={saveSettings}>{busy ? 'Saving…' : 'Save settings'}</button>
+        </ToolSettings>
+      )}
       {err && <p className="error" role="alert">{err}</p>}
       {ok && <p className="ok" role="status">{ok}</p>}
       {t && (
@@ -2126,18 +2140,59 @@ export function AdminToolTest({ toolKey }) {
   const t = toolFor(toolKey);
   const [last, setLast] = useState(null);
   const onResult = useCallback((r) => setLast(r), []);
+  const [settings, setSettings] = useState(() => withDefaults(t, {}));
+  const [open, setOpen] = useState(false);
   const fake = useMemo(() => ({ id: `test-${toolKey}`, name: `${t?.name} · test`, date: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), kind: 'run', tool: toolKey, tool_open: true, signed_up: true }), [toolKey, t?.name]);
   if (!t) return <main className="shell"><AdminBar back="admin/tools" label="‹ Tools" /><p className="error">No such tool.</p></main>;
   const C = t.component;
+  const cleaned = t.clean ? t.clean(settings) : settings;
   return (
     <>
       <div className="test-banner" role="status">
         <a className="link inline" href={href('admin/tools')}>‹ Tools</a>
         <span>Test mode · nothing is saved{last ? ` · last result: ${t.summary(last)}` : ''}</span>
+        {t.settings && <button type="button" className="link inline" onClick={() => setOpen((o) => !o)}>{open ? 'Hide settings' : 'Settings'}</button>}
       </div>
+      {open && t.settings && (
+        <div className="shell test-settings">
+          <ToolSettings t={t} value={settings} onChange={setSettings} />
+        </div>
+      )}
       <Suspense fallback={<main className="shell"><p className="muted">Loading…</p></main>}>
-        <C run={fake} onResult={onResult} />
+        <C run={fake} settings={cleaned} onResult={onResult} />
       </Suspense>
     </>
+  );
+}
+
+
+// Generic settings form for a tool, driven by the tool's `settings` list, with its live preview underneath.
+function withDefaults(t, saved) {
+  const out = {};
+  (t?.settings || []).forEach((f) => { const v = Number(saved?.[f.key]); out[f.key] = Number.isFinite(v) ? v : f.default; });
+  return t?.clean ? t.clean(out) : out;
+}
+function ToolSettings({ t, value, onChange, children }) {
+  const rows = t.preview ? t.preview(value) : null;
+  return (
+    <div className="tool-settings">
+      <div className="two-col">
+        {t.settings.map((f) => (
+          <label className="field" key={f.key}>
+            <span className="label">{f.label}</span>
+            <input className="input" type="number" inputMode="numeric" min={f.min} max={f.max} value={value[f.key] ?? ''} aria-label={f.label}
+                   onChange={(e) => onChange({ ...value, [f.key]: e.target.value === '' ? '' : Number(e.target.value) })}
+                   onBlur={() => onChange(t.clean ? t.clean(value) : value)} />
+            <span className="hint">{f.hint}</span>
+          </label>
+        ))}
+      </div>
+      {children}
+      {rows && (
+        <ol className="plan-preview" aria-label="Generated plan">
+          {rows.map((r, i) => <li key={i} className={`band-${r.band}`}><span className="t">{r.at}</span><span className="bar" /><span className="n">{r.name}</span><span className="lvl">{r.spm} spm · {r.len}</span></li>)}
+        </ol>
+      )}
+    </div>
   );
 }

@@ -3,3 +3,5 @@
 -- RPCs: admin_set_tool(p_id, p_tool) -> _run_admin; save_tool_result(p_id, p_tool, p_result) -> _run_public (checks _tool_open);
 -- my_tool_results() -> list. _run_public gains tool, tool_open, my_tool_result; _run_admin gains tool_results.
 -- _tool_open also lets is_admin() through on any day (organiser testing). Live definitions are in the database.
+-- 2026-12-09: events.tool_settings jsonb default '{}'; admin_set_tool(p_id, p_tool, p_settings jsonb default null) (3-arg; the
+-- 2-arg one should be dropped); _run_public returns 'tool_settings'. Beat run settings: {min_spm, max_spm}.

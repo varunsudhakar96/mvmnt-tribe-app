@@ -7,7 +7,7 @@
 // clock by a lookahead scheduler; the on-screen pulse reads the same beat times.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Wordmark from './Wordmark.jsx';
-import { BLOCKS, N, STARTS, TOTAL, PLAN, blockAt, beatsBetween, mmss, mins } from './tools/beatPlan.js';
+import { buildPlan, TOTAL, mmss, mins } from './tools/beatPlan.js';
 
 const LOOKAHEAD_MS = 25;      // how often the scheduler runs
 const AHEAD_S = 0.14;         // how far ahead beats are booked on the audio clock
@@ -20,9 +20,28 @@ const clockOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', m
 
 // ---- audio ----
 let ac = null;
+let interrupted = false;   // set when the phone took the audio away (call, lock, app switch)
 function audio() {
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch { /* no audio */ }
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      ac.onstatechange = () => { if (ac && ac.state !== 'running') interrupted = true; };
+    }
+    // Safari 17+: play like media, so the ringer switch and screen dimming don't mute the beat
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* fine */ }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch { /* no audio */ }
   return ac;
+}
+// After coming back to the page: an interrupted context on iOS can report "running" yet stay silent, so if the
+// phone took audio away we throw the context out and start a fresh one. If the browser needs a tap for that,
+// the "Tap to turn on sound" button shows.
+function rearmAudio() {
+  try {
+    if (ac && (interrupted || ac.state !== 'running')) { const old = ac; ac = null; interrupted = false; old.close().catch(() => {}); }
+  } catch { ac = null; }
+  audio();
+  try { speechSynthesis.resume(); } catch { /* fine */ }
 }
 // A short, soft click. Triangle wave with a fast decay: clear through earphones, easy on the ears for 30 minutes.
 function click(at, { accent = false, vol = 0.5 } = {}) {
@@ -70,8 +89,10 @@ const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {
 
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
-export default function BeatRun({ run, onResult }) {
+export default function BeatRun({ run, onResult, settings }) {
   const KEY = `mt.beat.${run?.id || 'solo'}`;
+  const plan = useMemo(() => buildPlan(settings || run?.tool_settings), [settings, run?.tool_settings]);
+  const { blocks: BLOCKS, starts: STARTS, n: N, blockAt, beatsBetween } = plan;
   const [startAt, setStartAt] = useState(() => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s?.startAt && Date.now() - s.startAt < TOTAL * 1000 ? s.startAt : null; } catch { return null; } });
   const [soundOn, setSoundOn] = useState(() => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s ? s.soundOn !== false : true; } catch { return true; } });
   const [now, setNow] = useState(Date.now());
@@ -120,7 +141,7 @@ export default function BeatRun({ run, onResult }) {
     run_();
     const s = sched.current;
     return () => { clearTimeout(s.timer); s.visual.forEach(clearTimeout); s.visual = []; };
-  }, [startAt]);
+  }, [startAt, beatsBetween]);
 
   // ---- the clock: cues, warnings, finish ----
   useEffect(() => {
@@ -163,13 +184,15 @@ export default function BeatRun({ run, onResult }) {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [onResult]);
+  }, [onResult, blockAt, BLOCKS, STARTS, N]);
 
   // re-arm wake lock and audio when the page comes back
   useEffect(() => {
-    const vis = () => { if (!document.hidden && startRef.current !== null) { requestWake(); audio(); } };
-    document.addEventListener('visibilitychange', vis);
-    return () => { document.removeEventListener('visibilitychange', vis); releaseWake(); hush(); };
+    const back = () => { if (!document.hidden && startRef.current !== null) { requestWake(); rearmAudio(); setTimeout(() => setNeedTap(soundRef.current && (!ac || ac.state !== 'running')), 250); } };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('pageshow', back);
+    window.addEventListener('focus', back);
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('pageshow', back); window.removeEventListener('focus', back); releaseWake(); hush(); };
   }, [requestWake]);
 
   // ---- actions ----
@@ -196,10 +219,10 @@ export default function BeatRun({ run, onResult }) {
   const toggleSound = () => { const on = !soundOn; setSoundOn(on); save(startAt, on); if (!on) hush(); else audio(); };
   const hear = () => {
     const a = audio(); if (!a) return;
-    const period = 60 / 160;
+    const period = 60 / plan.min_spm;
     for (let k = 0; k < 8; k++) click(a.currentTime + 0.05 + k * period, { accent: k === 0 });
   };
-  const unlock = () => { audio(); setTimeout(() => setNeedTap(!ac || ac.state !== 'running'), 60); };
+  const unlock = () => { rearmAudio(); setTimeout(() => setNeedTap(!ac || ac.state !== 'running'), 120); };
 
   // ---- derived view state ----
   const t = startAt === null ? null : (now - startAt) / 1000;
@@ -233,6 +256,7 @@ export default function BeatRun({ run, onResult }) {
             <h1 className="beat-name">Run to the Beat</h1>
             <p className="beat-cue">Match your steps to the beep, one foot on every beat. When the tempo goes up, take shorter, quicker steps. Don't run faster. Keep it easy the whole way.</p>
             <div className="beat-digits small">{mins(TOTAL)}</div>
+            <p className="beat-sub">{plan.min_spm} to {plan.max_spm} steps per minute</p>
             <button type="button" className="beat-hear" onClick={hear}>Hear the beat</button>
           </>
         )}
@@ -342,4 +366,3 @@ export default function BeatRun({ run, onResult }) {
   );
 }
 
-export { PLAN };

@@ -13,10 +13,10 @@ const check = (label, cond) => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}`
 const exe = ['/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-browsers/chromium'].find(existsSync);
 
 const EV = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const state = { tool: 'beat_run', today: true, signed: { 9876500001: true, 9876500002: false }, results: {}, toolSets: [] };
+const state = { tool: 'beat_run', settings: {}, today: true, signed: { 9876500001: true, 9876500002: false }, results: {}, toolSets: [] };
 const pub = (who) => ({ id: EV, slug: 'beat-run', name: 'Run to the Beat · Saturday', kind: 'run', date: state.today ? day(0) : day(3), time: '06:00', venue: 'Race Course', map_url: null, poster_url: null,
   description: 'Match your steps to the beat.', price: 0, payment_mode: 'manual', run_km: 5, theme: 'none', cause: null, amenities: [], route_points: [], donation_on: false, my_donation: 'none',
-  tool: state.tool, tool_open: state.tool !== 'none' && state.today && !!state.signed[who], my_tool_result: state.results[who] || null,
+  tool: state.tool, tool_settings: state.settings || {}, tool_open: state.tool !== 'none' && state.today && !!state.signed[who], my_tool_result: state.results[who] || null,
   is_today: state.today, is_past: false, ended: false, published: true, signups_open: true, signup_enabled: true, check_in_live: false, can_attend: true, waiver_required: false, waiver_ok: true,
   signup_fields: [], capacity: null, spots_left: null, signed_up: !!state.signed[who], my_status: state.signed[who] ? 'confirmed' : null, my_answers: {}, my_payment: null, my_ticket: state.signed[who] ? 'MT-1' : null,
   my_classes: 0, my_discounts: [], my_price: 0, checked_in: false, class_dates: [], difficulty: null, trek_km: null });
@@ -46,7 +46,7 @@ async function session(fn, { who: preset = null } = {}) {
       case 'run_detail': return send(pub(who));
       case 'admin_list_runs': return send([adm()]);
       case 'admin_list_badges': return send([]);
-      case 'admin_set_tool': state.toolSets.push(body.p_tool); state.tool = body.p_tool; return send(adm());
+      case 'admin_set_tool': state.toolSets.push(body.p_tool); state.tool = body.p_tool; if (body.p_settings && Object.keys(body.p_settings).length) state.settings = body.p_settings; return send(adm());
       case 'save_tool_result': state.results[who] = body.p_result; return send(pub(who));
       case 'my_tool_results': return send(Object.entries(state.results).filter(([w]) => w === who).map(([, r]) => ({ event_id: EV, event: 'Run to the Beat · Saturday', date: day(0), tool: 'beat_run', result: r, at: new Date().toISOString() })));
     }
@@ -75,6 +75,12 @@ await session(async (page, login) => {
   check('dropdown defaults to None with Run to the Beat as an option', (await page.locator('select[aria-label="Tool for this event"]').inputValue()) === 'none' && (await page.locator('select[aria-label="Tool for this event"] option').allInnerTexts()).join(',') === 'None,Run to the Beat');
   await page.selectOption('select[aria-label="Tool for this event"]', 'beat_run'); await page.waitForSelector('.tools-admin .ok');
   check('saved: admin_set_tool(beat_run), tab badge shows · 1, preview + empty results', state.toolSets.at(-1) === 'beat_run' && (await page.locator('.atab:has-text("Tools · 1")').count()) === 1 && (await text(page)).includes('nothing saved yet'));
+  check('tempo range inputs appear with defaults 150 / 168 and a generated plan preview', (await page.locator('input[aria-label="Slowest block (spm)"]').inputValue()) === '150' && (await page.locator('input[aria-label="Quickest block (spm)"]').inputValue()) === '168' && (await page.locator('.plan-preview li').count()) === 11 && (await page.locator('.plan-preview li').nth(5).innerText()).includes('168 spm'));
+  await page.fill('input[aria-label="Slowest block (spm)"]', '140'); await page.fill('input[aria-label="Quickest block (spm)"]', '156'); await page.locator('input[aria-label="Quickest block (spm)"]').blur();
+  check('preview updates: quickest block now 156', (await page.locator('.plan-preview li').nth(5).innerText()).includes('156 spm'));
+  await page.click('.tool-settings .btn:has-text("Save settings")'); await page.waitForSelector('.tools-admin .ok:has-text("Settings saved")');
+  check('settings saved to the event', state.settings.min_spm === 140 && state.settings.max_spm === 156);
+  state.settings = {};
   await page.screenshot({ path: `${OUT}/beat-1-admin.png`, fullPage: true });
 });
 
@@ -111,15 +117,16 @@ await session(async (page, login) => {
   await openTool(page);
   const t0 = await text(page);
   check('intro: title, instructions, Hear the beat, Start now, set-time input, 11 blocks in the plan', t0.includes('match your steps to the beep') && (await page.locator('.beat-hear').count()) === 1 && (await page.locator('.beat-dock .btn:has-text("Start now")').count()) === 1 && (await page.locator('.beat-at input[type=time]').count()) === 1 && (await page.locator('.beat-plan li').count()) === 11);
-  check('plan rows show start time, tempo and length', (await page.locator('.beat-plan li').nth(2).innerText()).replace(/\s+/g, ' ').includes('8:00') && (await page.locator('.beat-plan li').nth(2).innerText()).includes('172 spm'));
-  check('intro: First up card points at Settle in · 160 spm · 5 min', (await page.locator('.beat-next .nn').innerText()) === 'Settle in · 160 spm · 5 min');
+  check('plan rows show start time, tempo and length (default range 150–168 → block 3 at 165)', (await page.locator('.beat-plan li').nth(2).innerText()).replace(/\s+/g, ' ').includes('8:00') && (await page.locator('.beat-plan li').nth(2).innerText()).includes('165 spm'));
+  check('intro states the range', (await text(page)).includes('150 to 168 steps per minute'));
+  check('intro: First up card points at Settle in · 154 spm · 5 min', (await page.locator('.beat-next .nn').innerText()) === 'Settle in · 154 spm · 5 min');
   check('header tag reads Beat run · 30 min', (await page.locator('.beat-tag').innerText()).toLowerCase() === 'beat run · 30 min');
   await page.screenshot({ path: `${OUT}/beat-2-intro.png`, fullPage: true });
 
   await page.click('.beat-dock .btn:has-text("Start now")');
   await page.clock.runFor(400);
   await page.waitForSelector('.beat-stage:not(.idle)');
-  check('block 1: Settle in, 160 spm, teal, counter 1 of 11, stop button', (await page.locator('.beat-name').innerText()).toLowerCase() === 'settle in' && (await page.locator('.beat-digits').innerText()) === '160' && (await page.locator('.beat.band-low').count()) === 1 && (await page.locator('.beat-top').innerText()).toLowerCase().includes('block 1 of 11') && (await page.locator('.beat-dock .btn.danger').count()) === 1);
+  check('block 1: Settle in, 154 spm, teal, counter 1 of 11, stop button', (await page.locator('.beat-name').innerText()).toLowerCase() === 'settle in' && (await page.locator('.beat-digits').innerText()) === '154' && (await page.locator('.beat.band-low').count()) === 1 && (await page.locator('.beat-top').innerText()).toLowerCase().includes('block 1 of 11') && (await page.locator('.beat-dock .btn.danger').count()) === 1);
   check('settings card with the sound switch and the wake note', (await page.locator('.beat-switch[aria-checked="true"]').count()) === 1 && (await text(page)).includes('a locked phone goes silent'));
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `mt.beat.${EV}`);
   check('start time saved for a reload', !!saved?.startAt && saved.soundOn === true);
@@ -135,10 +142,10 @@ await session(async (page, login) => {
   await jump(page, 284 * 1000);
   check('15 s warning point: still block 1 with 0:15 left', (await page.locator('.beat-name').innerText()).toLowerCase() === 'settle in' && /0:1[45]/.test(await page.locator('.beat-left').innerText()));
   await jump(page, 15 * 1000 + 50);
-  check('exactly 5:00 → block 2 Lift at 165, green', (await page.locator('.beat-name').innerText()).toLowerCase() === 'lift' && (await page.locator('.beat-digits').innerText()) === '165' && (await page.locator('.beat.band-mid').count()) === 1 && (await page.locator('.beat-top').innerText()).toLowerCase().includes('block 2 of 11'));
-  check('next card shows Quick feet · 172 spm · 2 min', (await page.locator('.beat-next .nn').innerText()) === 'Quick feet · 172 spm · 2 min');
+  check('exactly 5:00 → block 2 Lift at 159, green', (await page.locator('.beat-name').innerText()).toLowerCase() === 'lift' && (await page.locator('.beat-digits').innerText()) === '159' && (await page.locator('.beat.band-mid').count()) === 1 && (await page.locator('.beat-top').innerText()).toLowerCase().includes('block 2 of 11'));
+  check('next card shows Quick feet · 165 spm · 2 min', (await page.locator('.beat-next .nn').innerText()) === 'Quick feet · 165 spm · 2 min');
   await jump(page, 180 * 1000);
-  check('8:00 → Quick feet at 172, yellow', (await page.locator('.beat-name').innerText()).toLowerCase() === 'quick feet' && (await page.locator('.beat.band-high').count()) === 1);
+  check('8:00 → Quick feet at 165, yellow', (await page.locator('.beat-name').innerText()).toLowerCase() === 'quick feet' && (await page.locator('.beat.band-high').count()) === 1);
   check('plan highlights block 3 and fades the first two', (await page.locator('.beat-plan li.now').count()) === 1 && (await page.locator('.beat-plan li.past').count()) === 2);
   await page.clock.runFor(600); await page.waitForTimeout(400);
   check('high block is near-black type on yellow', (await page.locator('.beat-stage').evaluate((el) => getComputedStyle(el).color)) === 'rgb(20, 16, 0)');
@@ -200,6 +207,9 @@ await session(async (page, login) => {
   check('Tools tab is in the admin nav', (await page.locator('nav.tabs a.on').innerText()).toLowerCase() === 'tools');
   await page.click('.tool-item .btn:has-text("Try it")'); await page.waitForSelector('.beat');
   check('test mode opens the real tool with a banner', (await page.locator('.test-banner').innerText()).includes('Test mode') && (await page.locator('.beat-dock .btn:has-text("Start now")').count()) === 1);
+  await page.click('.test-banner button:has-text("Settings")'); await page.waitForSelector('.test-settings');
+  await page.fill('.test-settings input[aria-label="Quickest block (spm)"]', '180'); await page.locator('.test-settings input[aria-label="Quickest block (spm)"]').blur();
+  check('test-mode settings change the plan on the page immediately', (await page.locator('.beat-plan li').nth(5).innerText()).includes('180 spm') && (await text(page)).includes('150 to 180 steps per minute'));
   await page.screenshot({ path: `${OUT}/beat-6-test-mode.png`, fullPage: false });
   await page.click('.beat-dock .btn:has-text("Start now")'); await page.waitForSelector('.beat-stage:not(.idle)');
   await page.click('.beat-dock .btn.danger'); await page.waitForSelector('.beat-dialog'); await page.click('.beat-dialog .btn:has-text("Stop the run")'); await page.waitForSelector('.beat-stage.idle');
