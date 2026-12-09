@@ -135,6 +135,8 @@ function ProfileHead({ p, onChange }) {
     setBusy(true); setErr('');
     try { await uploadAvatar(f); await onChange(); } catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
   }
+  const [sheet, setSheet] = useState(false);
+  const badgeCount = TIERS.filter((t) => Number(p.total_km || 0) >= t.km).length + (p.badges?.length || 0);
   return (
     <div className="profile-head">
       <label className="avatar-edit" aria-label="Change profile photo">
@@ -142,7 +144,12 @@ function ProfileHead({ p, onChange }) {
         <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
         <span className="avatar-pen">{busy ? '…' : p.avatar_url ? 'Change' : 'Add photo'}</span>
       </label>
+      <button type="button" className={`badges-chip${badgeCount ? '' : ' empty'}`} onClick={() => setSheet(true)}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6" /><path d="M8.5 14.5 7 22l5-3 5 3-1.5-7.5" /></svg>
+        {badgeCount ? `${badgeCount} badge${badgeCount === 1 ? '' : 's'}` : 'My badges'}
+      </button>
       {err && <p className="error small" role="alert">{err}</p>}
+      {sheet && <BadgeSheet p={p} onClose={() => setSheet(false)} />}
     </div>
   );
 }
@@ -163,8 +170,6 @@ function Dashboard({ p, reload }) {
   const [pbEdit, setPbEdit] = useState(false);
   const total = Number(p.total_km ?? 0);
   const prev = [...TIERS].reverse().find((t) => total >= t.km)?.km ?? 0;
-  const [sheet, setSheet] = useState(false);
-  const badgeCount = TIERS.filter((t) => total >= t.km).length + (p.badges?.length || 0);
   const next = p.next_badge_km ?? null;
   const progress = next ? Math.min(100, Math.max(0, ((total - prev) / (next - prev)) * 100)) : 100;
   const firstName = (p.name || '').split(' ')[0];
@@ -246,10 +251,8 @@ function Dashboard({ p, reload }) {
               ) : (
                 <p className="muted">Every milestone earned.</p>
               )}
-              <button type="button" className="link inline view-badges" onClick={() => setSheet(true)}>View my badges{badgeCount ? ` · ${badgeCount}` : ''}</button>
             </div>
           </section>
-          {sheet && <BadgeSheet p={p} onClose={() => setSheet(false)} />}
 
           <FiveK p={p} onChange={reload} editing={pbEdit} setEditing={setPbEdit} />
           <ToolStats />

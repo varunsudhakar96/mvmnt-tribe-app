@@ -219,15 +219,15 @@ await session(async (page, login) => {
 // 4c. Badge sheet on the profile
 await session(async (page, login) => {
   await login('9876500001');
-  await page.goto(`${BASE}/#/me`); await page.waitForSelector('.view-badges');
-  check('"View my badges · 4" under the distance badge (2 tiers + 2 program badges)', (await page.locator('.view-badges').innerText()).includes('View my badges · 4'));
-  await page.click('.view-badges'); await page.waitForSelector('.sheet');
+  await page.goto(`${BASE}/#/me`); await page.waitForSelector('.badges-chip');
+  check('badge chip next to the photo reads "4 badges" (2 tiers + 2 program badges)', (await page.locator('.badges-chip').innerText()).trim() === '4 badges');
+  await page.click('.badges-chip'); await page.waitForSelector('.sheet');
   check('sheet: 5 distance tiers, 2 earned, 3 locked with km to go', (await page.locator('.sheet-tiers li').count()) === 5 && (await page.locator('.sheet-tiers li.got').count()) === 2 && (await page.locator('.sheet-tiers li.locked').nth(0).innerText()).includes('38 km to go'));
   check('sheet: program badges big, with date and 10% perk', (await page.locator('.sheet-badges li').count()) === 2 && (await page.locator('.sheet-perk').innerText()) === '10% off paid events');
   await page.waitForTimeout(500); await page.screenshot({ path: `${OUT}/badges-sheet.png`, fullPage: false });
   await page.keyboard.press('Escape');
   check('Escape closes it', (await page.locator('.sheet').count()) === 0);
-  await page.click('.view-badges'); await page.waitForSelector('.sheet'); await page.click('.sheet-head button:has-text("Close")');
+  await page.click('.badges-chip'); await page.waitForSelector('.sheet'); await page.click('.sheet-head button:has-text("Close")');
   check('Close button closes it', (await page.locator('.sheet').count()) === 0);
 });
 
