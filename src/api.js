@@ -63,6 +63,8 @@ const MESSAGES = {
   // runs
   run_not_found: 'This event is no longer listed.',
   slug_taken: 'That short link is already used by another event. Try a different one.',
+  tool_off: 'This tool is no longer on for this event.',
+  tool_closed: 'The tool is only open to signed-up members on the day of the event.',
   slug_short: 'The short link needs at least 3 letters.',
   not_today: 'Check-in opens on the day of the run.',
   wrong_code: "This QR code isn't for this run. Scan the code at the start line.",
@@ -309,6 +311,10 @@ export const claimPayment = (id) => rpc('claim_payment', { p_id: id });
 // Sign up & donate: 'pledged' when they pick that button, 'claimed' when they tap I've donated, 'none' to step back
 export const setDonation = (id, state) => rpc('set_donation', { p_id: id, p_state: state });
 export const adminSetDonation = (id, memberId, state, amount = null) => rpc('admin_set_donation', { p_id: id, p_member: memberId, p_state: state, p_amount: amount ?? null });
+// Event tools
+export const saveToolResult = (id, toolKey, result) => rpc('save_tool_result', { p_id: id, p_tool: toolKey, p_result: result });
+export const myToolResults = () => rpc('my_tool_results');
+export const adminSetTool = (id, toolKey) => rpc('admin_set_tool', { p_id: id, p_tool: toolKey });
 export const donor = (run) => run?.my_donation === 'claimed' || run?.my_donation === 'confirmed';
 export const checkInRun = (id, code, km, agree = false, timeSec = null) => rpc('check_in_run', { p_id: id, p_code: code, p_km: km, p_agree: !!agree, p_time_sec: timeSec ?? null });
 // Self-reported 5K best from outside Mvmnt Tribe runs (kept separate from the logged one). null clears it.

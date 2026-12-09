@@ -1,11 +1,12 @@
 import { AMENITIES } from './amenities.jsx';
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { TOOLS, TOOL_OPTIONS, tool as toolFor } from './tools/index.jsx';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 const Scanner = lazy(() => import('./Scanner.jsx'));
 import QRCode from 'qrcode';
 import {
-  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, adminSetDonation, adminAddSignup, uploadPoster, uploadRouteImage, normalisePhone,
+  adminListRuns, adminMembers, adminSetPayment, adminSaveRun, adminDeleteRun, adminNewQr, adminAddAttendee, adminRemoveAttendee, adminSetDonation, adminAddSignup, adminSetTool, uploadPoster, uploadRouteImage, normalisePhone,
   adminEndEvent, adminClearTests, adminResetLogin, adminWaiver, adminSetWaiver, adminTierDiscounts, adminSetTierDiscount, adminListBadges, adminSaveBadge, uploadBadgeImage, adminBadgeDetail, adminFindMembers, adminGiveBadge, adminTakeBadge, signedFileUrls, adminScanTicket, readScan,
-  checkinLink, messageFor, runDate, runTime, fmtTime, parseTime, pace,
+  checkinLink, messageFor, runDate, runTime, fmtTime, parseTime, pace, formatPhone,
 } from './api.js';
 import { go, href } from './router.js';
 import { answerText, ShareButton, BadgeImg } from './Runs.jsx';
@@ -31,6 +32,7 @@ function AdminTabs({ active }) {
       <a className={active === 'members' ? 'on' : ''} href={href('admin/members')} aria-current={active === 'members' ? 'page' : undefined}>Members</a>
       <a className={active === 'badges' ? 'on' : ''} href={href('admin/badges')} aria-current={active === 'badges' ? 'page' : undefined}>Badges</a>
       <a className={active === 'terms' ? 'on' : ''} href={href('admin/terms')} aria-current={active === 'terms' ? 'page' : undefined}>Terms</a>
+      <a className={active === 'tools' ? 'on' : ''} href={href('admin/tools')} aria-current={active === 'tools' ? 'page' : undefined}>Tools</a>
     </nav>
   );
 }
@@ -612,7 +614,7 @@ export function AdminRunEdit({ id }) {
       <AdminBar back="admin" label="‹ Events" />
       {!isNew && saved && (
         <nav className="atabs" role="tablist" aria-label="Event sections">
-          {[['edit', 'Edit'], ['signups', `Sign-ups${saved.signup_count ? ` · ${saved.signup_count}` : ''}`], ['checkin', `Check-in${(saved.attendees || []).length ? ` · ${(saved.attendees || []).length}` : ''}`], ['more', 'More']].map(([k, label]) => (
+          {[['edit', 'Edit'], ['signups', `Sign-ups${saved.signup_count ? ` · ${saved.signup_count}` : ''}`], ['checkin', `Check-in${(saved.attendees || []).length ? ` · ${(saved.attendees || []).length}` : ''}`], ['tools', `Tools${saved.tool && saved.tool !== 'none' ? ' · 1' : ''}`], ['more', 'More']].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`atab${tab === k ? ' on' : ''}${k === 'checkin' && todayLive ? ' live' : ''}`} onClick={() => setTab(k)}>{label}</button>
           ))}
         </nav>
@@ -916,6 +918,8 @@ export function AdminRunEdit({ id }) {
         </section>
       )}
       {!isNew && saved && tab === 'checkin' && !saved.ended && saved.checkin_mode !== 'ticket' && <VenueQr run={saved} onChange={setSaved} />}
+
+      {!isNew && saved && tab === 'tools' && <ToolsTab run={saved} onChange={setSaved} />}
 
       {!isNew && saved && tab === 'more' && (
         <section className="end-zone" aria-labelledby="end-h">
@@ -2023,5 +2027,117 @@ function JumpBar({ items }) {
     <nav className="jumpbar" aria-label="Jump to section">
       {items.map(([id, label]) => <a key={id} href={`#${id}`} className={`jump${active === id ? ' on' : ''}`} onClick={jump(id)}>{label}</a>)}
     </nav>
+  );
+}
+
+
+// ---------- Tools tab: which tool this event offers, and what people saved with it ----------
+function ToolsTab({ run, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const current = run.tool || 'none';
+  const t = toolFor(current);
+  async function pick(e) {
+    const key = e.target.value;
+    setBusy(true); setErr(''); setOk('');
+    try { onChange(await adminSetTool(run.id, key)); setOk(key === 'none' ? 'Tool switched off.' : `${TOOLS[key].name} is on for this event.`); }
+    catch (x) { setErr(messageFor(x.code)); } finally { setBusy(false); }
+  }
+  const results = (run.tool_results || []).filter((r) => r.tool === current);
+  const fmtWhen = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (
+    <section className="tools-admin" aria-labelledby="tools-h">
+      <h2 className="section-title" id="tools-h">Tools</h2>
+      <p className="hint">A tool is something signed-up members open from this event's page on the day: a timer, a guided run, a results sheet. None by default.</p>
+      <label className="field">
+        <span className="label">Tool for this event</span>
+        <select className="input" value={current} onChange={pick} disabled={busy} aria-label="Tool for this event">
+          {TOOL_OPTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        {t && <span className="hint">{t.adminHint}</span>}
+      </label>
+      {err && <p className="error" role="alert">{err}</p>}
+      {ok && <p className="ok" role="status">{ok}</p>}
+      {t && (
+        <div className="tools-preview">
+          <p className="eyebrow">What members see</p>
+          <p><strong>{t.name}</strong> · {t.blurb}</p>
+          <p className="muted small">Visible only to people on the sign-up list, only on {runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' })}. As an organiser you can open it any day to try it: <a className="link inline" href={href(`run/${run.id}/tool`)}>open {t.name}</a>.</p>
+        </div>
+      )}
+      {t && (
+        <>
+          <h3 className="section-title small-title">Results · {results.length}</h3>
+          {results.length === 0
+            ? <p className="muted">Nothing saved yet. Results appear here as people use the tool.</p>
+            : (
+              <ul className="tools-results">
+                {results.map((r) => (
+                  <li key={r.member_id}>
+                    <span className="name">{r.name}<small className="muted"> · {formatPhone(r.phone)}</small></span>
+                    <span className={`res${r.result?.finished ? ' ok' : ''}`}>{t.summary(r.result)}</span>
+                    <small className="muted">{fmtWhen(r.at)}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </>
+      )}
+    </section>
+  );
+}
+
+
+// ---------- Admin › Tools: review every tool and try it in test mode ----------
+export function AdminTools() {
+  const [runs, setRuns] = useState(null);
+  useEffect(() => { adminListRuns().then(setRuns).catch(() => setRuns([])); }, []);
+  const using = (key) => (runs || []).filter((r) => r.tool === key && !r.ended);
+  return (
+    <main className="shell">
+      <AdminBar />
+      <AdminTabs active="tools" />
+      <h1 className="display">Tools</h1>
+      <p className="muted">Things members can open from an event page on the day: guided runs, timers, result sheets. Switch one on per event from that event's <strong>Tools</strong> tab. Try any of them here first; test mode saves nothing.</p>
+      <ul className="tool-list">
+        {Object.entries(TOOLS).map(([key, t]) => {
+          const on = using(key);
+          return (
+            <li key={key} className="tool-item">
+              <div className="tool-head">
+                <h2 className="tools-name">{t.name}</h2>
+                <span className="kind-tag">{t.tag}</span>
+              </div>
+              <p>{t.blurb}</p>
+              <p className="muted small">{t.adminHint}</p>
+              <p className="muted small">{runs === null ? '…' : on.length ? <>On for: {on.map((r, i) => <span key={r.id}>{i ? ', ' : ''}<a className="link inline" href={href(`admin/run/${r.id}`)}>{r.name}</a></span>)}</> : 'Not on any upcoming event yet.'}</p>
+              <a className="btn small" href={href(`admin/tools/${key}`)}>Try it · test mode</a>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+}
+
+// Test mode: the real tool, with a stand-in event, and nothing saved.
+export function AdminToolTest({ toolKey }) {
+  const t = toolFor(toolKey);
+  const [last, setLast] = useState(null);
+  const onResult = useCallback((r) => setLast(r), []);
+  const fake = useMemo(() => ({ id: `test-${toolKey}`, name: `${t?.name} · test`, date: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), kind: 'run', tool: toolKey, tool_open: true, signed_up: true }), [toolKey, t?.name]);
+  if (!t) return <main className="shell"><AdminBar back="admin/tools" label="‹ Tools" /><p className="error">No such tool.</p></main>;
+  const C = t.component;
+  return (
+    <>
+      <div className="test-banner" role="status">
+        <a className="link inline" href={href('admin/tools')}>‹ Tools</a>
+        <span>Test mode · nothing is saved{last ? ` · last result: ${t.summary(last)}` : ''}</span>
+      </div>
+      <Suspense fallback={<main className="shell"><p className="muted">Loading…</p></main>}>
+        <C run={fake} onResult={onResult} />
+      </Suspense>
+    </>
   );
 }

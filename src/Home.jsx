@@ -1,8 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, parseTime, pace, setPb5k } from './api.js';
+import { getProfile, logOut, messageFor, uploadAvatar, runDate, runTime, fmtTime, parseTime, pace, setPb5k, myToolResults } from './api.js';
+import { tool as toolFor } from './tools/index.jsx';
 import { useRoute, href } from './router.js';
 import Wordmark from './Wordmark.jsx';
 import Badge from './Badge.jsx';
+import ToolPage from './ToolPage.jsx';
 import { RunPage, ScanPage, CheckInPage, SignupPage, BadgeImg } from './Runs.jsx';
 import Landing from './Landing.jsx';
 import Avatar from './Avatar.jsx';
@@ -14,6 +16,8 @@ const AdminRuns = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.Adm
 const AdminMembers = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminMembers })));
 const AdminBadges = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminBadges })));
 const AdminTerms = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminTerms })));
+const AdminTools = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminTools })));
+const AdminToolTest = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminToolTest })));
 const AdminBadgeDetail = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminBadgeDetail })));
 const AdminRunEdit = lazy(() => import('./Admin.jsx').then((m) => ({ default: m.AdminRunEdit })));
 const Wait = ({ children }) => (
@@ -67,6 +71,7 @@ export default function Home() {
     if (a === 'run' && b && c === 'ticket') return <TicketPage id={b} profile={profile} />;
     if (a === 'ticket' && b) return <TicketLanding code={b} profile={profile} />;
     if (a === 'run' && b && c === 'checkin') return <CheckInPage id={b} code={query.get('c') || ''} onLogged={load} />;
+    if (a === 'run' && b && c === 'tool') return <ToolPage id={b} profile={profile} />;
     if (a === 'run' && b) return <RunPage id={b} profile={profile} />;
     if (a === 'e' && b) return <RunPage slug={b} profile={profile} />;
     if (a === 'leaderboard') return <Leaderboard profile={profile} />;
@@ -77,6 +82,8 @@ export default function Home() {
       if (b === 'members') return <Wait><AdminMembers /></Wait>;
       if (b === 'badges') return <Wait><AdminBadges /></Wait>;
       if (b === 'terms') return <Wait><AdminTerms /></Wait>;
+      if (b === 'tools' && c) return <Wait><AdminToolTest toolKey={c} /></Wait>;
+      if (b === 'tools') return <Wait><AdminTools /></Wait>;
       if (b === 'scan') return <Wait><AdminScan eventId={query.get('e') || ''} code={query.get('t') || ''} /></Wait>;
       if (b === 'badge' && c) return <Wait><AdminBadgeDetail id={c} /></Wait>;
       return <Wait><AdminRuns /></Wait>;
@@ -241,6 +248,7 @@ function Dashboard({ p, reload }) {
           </section>
 
           <FiveK p={p} onChange={reload} editing={pbEdit} setEditing={setPbEdit} />
+          <ToolStats />
 
           <section aria-labelledby="recent">
             <h2 className="section-title" id="recent">Recent runs</h2>
@@ -415,5 +423,28 @@ function HomeScreenNudge() {
       <p className="muted small">{ios ? 'In Safari: tap the Share button, then "Add to Home Screen".' : 'In Chrome: tap the ⋮ menu, then "Add to Home screen" or "Install app".'}</p>
       <button type="button" className="link small" onClick={dismiss}>Got it</button>
     </aside>
+  );
+}
+
+
+// ---------- Saved results from event tools (beat runs and the like) ----------
+function ToolStats() {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { myToolResults().then((r) => setRows(Array.isArray(r) ? r : [])).catch(() => setRows([])); }, []);
+  const items = (rows || []).map((r) => ({ ...r, t: toolFor(r.tool) })).filter((r) => r.t);
+  if (!items.length) return null;
+  return (
+    <section className="tool-stats" aria-labelledby="tools-stats-h">
+      <h2 className="section-title" id="tools-stats-h">Guided runs</h2>
+      <ul className="tool-stats-list">
+        {items.map((r) => (
+          <li key={`${r.event_id}-${r.tool}`}>
+            <span className="muted small">{runDate(r.date)}</span>
+            <span className="run-name">{r.event}</span>
+            <span className={`res${r.result?.finished ? ' ok' : ''}`}>{r.t.name} · {r.t.summary(r.result)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

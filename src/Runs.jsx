@@ -4,6 +4,7 @@ import { go, href } from './router.js';
 import Badge from './Badge.jsx';
 import { Ticket } from './Ticket.jsx';
 import { amenity } from './amenities.jsx';
+import { tool as toolFor } from './tools/index.jsx';
 
 // A draft the organiser shared for testing: not listed anywhere, sign-ups and payments are tests.
 const preview = (r) => r && r.published === false;
@@ -299,6 +300,7 @@ export function RunPage({ id: idProp, slug, profile }) {
 
             {holding(run) && run.price > 0 && !run.is_past && <PayCard run={run} onChange={setRun} />}
             {holding(run) && run.donation_on && !run.is_past && <DonateCard run={run} onChange={setRun} />}
+            {run.signed_up && !run.ended && toolFor(run.tool) && <ToolCard run={run} />}
 
             {holding(run) && !run.is_past && !(run.checked_in && !isProgram(run)) && !(isProgram(run) && run.my_classes > 0) && (
               <div className="my-signup">
@@ -1083,5 +1085,24 @@ function Snow() {
         <span key={i} className="flake" style={{ left: `${f.left}%`, width: f.size, height: f.size, opacity: f.op, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`, '--drift': `${f.drift}px` }} />
       ))}
     </div>
+  );
+}
+
+
+// ---------- Event tool card: shown to signed-up members; opens on the day ----------
+function ToolCard({ run }) {
+  const t = toolFor(run.tool);
+  if (!t) return null;
+  const r = run.my_tool_result;
+  return (
+    <section className="tools-card" aria-label={t.name}>
+      <p className="eyebrow">On the day</p>
+      <h2 className="tools-name">{t.name}</h2>
+      <p className="muted">{t.blurb}</p>
+      {r && <p className="tools-result">{t.summary(r)}</p>}
+      {run.tool_open
+        ? <a className="btn" href={href(`run/${run.id}/tool`)}>{r?.finished ? 'Open again' : `Open ${t.name}`}</a>
+        : <p className="hint">Opens here on {runDate(run.date, { weekday: 'long', day: 'numeric', month: 'long' })}. Bring earphones.</p>}
+    </section>
   );
 }

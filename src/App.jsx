@@ -4,6 +4,7 @@ import { useRoute } from './router.js';
 import Login from './Login.jsx';
 import Home from './Home.jsx';
 import Wordmark from './Wordmark.jsx';
+import ToolPage from './ToolPage.jsx';
 import { RunPage } from './Runs.jsx';
 import Landing from './Landing.jsx';
 import Leaderboard from './Leaderboard.jsx';
@@ -38,6 +39,7 @@ export default function App() {
   if (!a) return <Landing profile={null} />;
   if (a === 'run' && b && !c) return <RunPage id={b} profile={null} />;
   if (a === 'e' && b && !c) return <RunPage slug={b} profile={null} />;
+  if (a === 'run' && b && c === 'tool') return <ToolPage id={b} profile={null} />;
   if (a === 'leaderboard') return <Leaderboard profile={null} />;
   if (a === 'events') return <Events profile={null} />;
   if (a === 'ticket' && b) return <TicketLanding code={b} profile={null} />;
